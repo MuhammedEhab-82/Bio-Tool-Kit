@@ -1,0 +1,82 @@
+BioKit Integrated Bioinformatics Toolkit - Pipeline Report
+Input: example.fasta
+Enzyme: GAATTC
+Cut offset: 1
+Motif length: 4
+Window: 20
+
+[Stage 1] FASTA Summary
+Records: 2
+  seq1: length=21, gc=0.381, storage_mb=0.000020
+  seq2: length=12, gc=0.417, storage_mb=0.000011
+
+[Stage 2] Restriction Sites
+Enzyme: GAATTC
+  seq1: 2 site(s); 1-based positions: 5, 14
+  seq2: 1 site(s); 1-based positions: 4
+
+[Stage 3] Digest Simulation
+Cut offset: 1
+  seq1: 3 fragment(s); lengths: 5, 9, 7
+  seq2: 2 fragment(s); lengths: 4, 8
+
+[Stage 4] Partial Digest Reconstruction
+  seq1:
+    points X: 0, 5, 14
+    distance multiset L: 5, 9, 14
+    n from |L|: 3
+    brute-force solutions: 2
+      [0, 5, 14]
+      [0, 9, 14]
+    partial-digest solutions: 2
+      [0, 5, 14]
+      [0, 9, 14]
+    work counters: calls=3, tested=2
+    mirror relationships:
+      [0, 5, 14] <-> [0, 9, 14] (both present)
+    original X recovered by brute force: yes
+    original X recovered by partial digest: yes
+  seq2:
+    points X: 0, 4
+    distance multiset L: 4
+    n from |L|: 2
+    brute-force solutions: 1
+      [0, 4]
+    partial-digest solutions: 1
+      [0, 4]
+    work counters: calls=1, tested=0
+    mirror relationships:
+      [0, 4] <-> itself (palindromic coordinate set)
+    original X recovered by brute force: yes
+    original X recovered by partial digest: yes
+
+[Stage 5] Motif Analysis
+Source: FASTA records
+Motif length: 4
+Sequences: 2
+  sequence 1: ATGCGAATTCCGTGAATTCAA
+  sequence 2: GGGGAATTCTTT
+Greedy motifs: GAAT, GAAT
+Greedy consensus: GAAT
+Greedy score: 8
+Brute-force best positions (1-based): (5, 4)
+Brute-force score: 8
+Brute-force search space: 162
+Median string: AATT
+Median string distance: 0
+Median string visited nodes: 21
+Median string leaves: 3
+
+[Stage 6] Rearrangement Analysis
+Permutation: 3, 1, 4, 2
+Exact reversal distance (BFS): 3
+BFS states: 24
+BFS diameter: 3
+Simple reversal sort: 3 reversal(s)
+  reverse(1, 2) -> (1, 3, 4, 2)
+  reverse(2, 4) -> (1, 2, 4, 3)
+  reverse(3, 4) -> (1, 2, 3, 4)
+Pancake sort: 4 flip(s)
+  flips: 3, 4, 2, 3
+Approximation ratio (simple reversal sort / exact): 1.000
+Approximation ratio (pancake sort / exact): 1.333
