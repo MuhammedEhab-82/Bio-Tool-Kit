@@ -8,6 +8,7 @@ original lab.  Sequences are treated case-insensitively.
 from __future__ import annotations
 
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 from itertools import product
 from math import log2
 
@@ -20,6 +21,7 @@ __all__ = [
     "windows",
     "greedy_motif_search",
     "brute_force_motif",
+    "brute_force_motif_parallel",
 ]
 
 _ALPHABET = "ACGT"
@@ -46,9 +48,7 @@ def _validate_search_input(dna: list[str], l: int) -> list[str]:
     normalised = [s.upper() for s in dna]
     for s in normalised:
         if l > len(s):
-            raise ValueError(
-                f"motif length {l} exceeds sequence length {len(s)}"
-            )
+            raise ValueError(f"motif length {l} exceeds sequence length {len(s)}")
     return normalised
 
 
@@ -62,8 +62,7 @@ def profile(sub: list[str]) -> dict:
     normalised = _normalise_motifs(sub)
     l = len(normalised[0])
     return {
-        b: [sum(s[i] == b for s in normalised) for i in range(l)]
-        for b in _ALPHABET
+        b: [sum(s[i] == b for s in normalised) for i in range(l)] for b in _ALPHABET
     }
 
 
@@ -77,8 +76,7 @@ def consensus(sub: list[str]) -> str:
     normalised = _normalise_motifs(sub)
     l = len(normalised[0])
     return "".join(
-        Counter(s[i] for s in normalised).most_common(1)[0][0]
-        for i in range(l)
+        Counter(s[i] for s in normalised).most_common(1)[0][0] for i in range(l)
     )
 
 
@@ -111,7 +109,7 @@ def consensus_score(dna: list[str], s: list[int], l: int) -> int:
     if l <= 0:
         raise ValueError("motif length must be a positive integer")
     normalised = [seq.upper() for seq in dna]
-    return score([seq[p - 1:p - 1 + l] for seq, p in zip(normalised, s)])
+    return score([seq[p - 1 : p - 1 + l] for seq, p in zip(normalised, s)])
 
 
 def windows(s: str, l: int) -> list[str]:
@@ -124,7 +122,7 @@ def windows(s: str, l: int) -> list[str]:
         raise ValueError("motif length must be a positive integer")
     if l > len(s):
         raise ValueError(f"motif length {l} exceeds sequence length {len(s)}")
-    return [s[i:i + l] for i in range(len(s) - l + 1)]
+    return [s[i : i + l] for i in range(len(s) - l + 1)]
 
 
 def greedy_motif_search(dna: list[str], l: int) -> list[str]:
@@ -161,4 +159,54 @@ def brute_force_motif(dna: list[str], l: int) -> tuple:
         current = consensus_score(normalised, starts, l)
         if current > best_score:
             best, best_score = starts, current
+    return best, best_score
+
+
+def _motif_worker(args):
+    """Search motif combinations assigned to one first-sequence position."""
+
+    normalised, l, first_position = args
+
+    best_starts = None
+    best_score = -1
+
+    remaining_ranges = [range(1, len(seq) - l + 2) for seq in normalised[1:]]
+
+    for rest in product(*remaining_ranges):
+        starts = (first_position,) + rest
+        current = consensus_score(normalised, starts, l)
+
+        if current > best_score:
+            best_starts = starts
+            best_score = current
+
+    return best_starts, best_score
+
+
+def brute_force_motif_parallel(
+    dna: list[str],
+    l: int,
+    max_workers: int | None = None,
+) -> tuple:
+    """Parallel exhaustive motif search with original tie-breaking."""
+
+    normalised = _validate_search_input(dna, l)
+
+    first_positions = range(1, len(normalised[0]) - l + 2)
+
+    tasks = [(normalised, l, position) for position in first_positions]
+
+    with ProcessPoolExecutor(max_workers=max_workers) as executor:
+        results = list(executor.map(_motif_worker, tasks))
+
+    best = None
+    best_score = -1
+
+    # executor.map preserves input order, so strict comparison
+    # preserves the original itertools.product tie-breaking.
+    for starts, current_score in results:
+        if current_score > best_score:
+            best = starts
+            best_score = current_score
+
     return best, best_score
