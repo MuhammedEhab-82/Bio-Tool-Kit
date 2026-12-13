@@ -40,6 +40,7 @@ from biotoolkit.lab2_ops import (  # noqa: E402
 )
 from biotoolkit.lab3_pdp_brute import (  # noqa: E402
     brute_force_pdp,
+    brute_force_pdp_parallel,
     delta_multiset,
     mirror,
     n_from_len,
@@ -47,6 +48,7 @@ from biotoolkit.lab3_pdp_brute import (  # noqa: E402
 from biotoolkit.lab4_pdp_bb import distances, partial_digest, spdp  # noqa: E402
 from biotoolkit.lab5_motif_score import (  # noqa: E402
     brute_force_motif,
+    brute_force_motif_parallel,
     consensus,
     consensus_score,
     greedy_motif_search,
@@ -64,6 +66,7 @@ from biotoolkit.lab6_motif_search import (  # noqa: E402
 )
 from biotoolkit.lab7_rearrangements import (  # noqa: E402
     bfs_distances,
+    bfs_distances_parallel,
     pancake_sort,
     reverse,
     simple_reversal_sort,
@@ -163,7 +166,7 @@ class TestLab2Ops(unittest.TestCase):
         self.assertAlmostEqual(pcr_copies(2, 0.5), 2.25, places=10)
         self.assertEqual(cycles_needed(1), 0)
         self.assertEqual(cycles_needed(2), 1)
-        self.assertEqual(cycles_needed(10 ** 6), 20)
+        self.assertEqual(cycles_needed(10**6), 20)
         with self.assertRaises(ValueError):
             cycles_needed(2, efficiency=0)
 
@@ -183,12 +186,8 @@ class TestLab2Ops(unittest.TestCase):
             digest("ATGC", "AT", -1)
 
     def test_copy_strategies(self):
-        self.assertEqual(
-            copy_sequential("ATG", 2), (["ATG", "ATG", "ATG", "ATG"], 4)
-        )
-        self.assertEqual(
-            copy_doubling("ATG", 2), (["ATG", "ATG", "ATG", "ATG"], 2)
-        )
+        self.assertEqual(copy_sequential("ATG", 2), (["ATG", "ATG", "ATG", "ATG"], 4))
+        self.assertEqual(copy_doubling("ATG", 2), (["ATG", "ATG", "ATG", "ATG"], 2))
         self.assertEqual(copy_sequential("ATG", 0), (["ATG"], 1))
         self.assertEqual(copy_doubling("ATG", 0), (["ATG"], 0))
 
@@ -216,6 +215,26 @@ class TestLab3PDPBrute(unittest.TestCase):
         self.assertEqual(mirror([0, 2, 4, 7, 10]), [0, 3, 6, 8, 10])
         self.assertEqual(mirror([]), [])
 
+    def test_brute_force_pdp_parallel(self):
+        test_cases = [
+            [2, 2, 3, 3, 4, 5, 6, 7, 8, 10],
+            [1, 2, 3],
+            [1, 1, 2],
+            [],
+            [1, 2, 4, 8],
+        ]
+
+        for multiset in test_cases:
+            expected = brute_force_pdp(multiset)
+
+            for k in (1, 2, 4):
+                with self.subTest(multiset=multiset, workers=k):
+                    actual = brute_force_pdp_parallel(
+                        multiset,
+                        max_workers=k,
+                    )
+                    self.assertEqual(actual, expected)
+
 
 class TestLab4PDPBB(unittest.TestCase):
     def test_distances(self):
@@ -230,9 +249,7 @@ class TestLab4PDPBB(unittest.TestCase):
         self.assertEqual(stats, {"calls": 7, "tested": 10})
 
     def test_partial_digest_empty(self):
-        self.assertEqual(
-            partial_digest([]), ([], {"calls": 0, "tested": 0})
-        )
+        self.assertEqual(partial_digest([]), ([], {"calls": 0, "tested": 0}))
 
     def test_spdp(self):
         gamma = [2, 12, 4, 10, 5, 9]
@@ -240,9 +257,7 @@ class TestLab4PDPBB(unittest.TestCase):
         w, pairs, solutions = spdp(gamma, lam)
         self.assertEqual(w, 14)
         self.assertEqual(pairs, [(2, 12), (4, 10), (5, 9)])
-        self.assertEqual(
-            solutions, [[0, 2, 4, 9, 14], [0, 5, 10, 12, 14]]
-        )
+        self.assertEqual(solutions, [[0, 2, 4, 9, 14], [0, 5, 10, 12, 14]])
 
     def test_spdp_empty(self):
         with self.assertRaises(ValueError):
@@ -272,17 +287,13 @@ class TestLab5MotifScore(unittest.TestCase):
         self.assertEqual(consensus(["acgt", "acgt", "acga"]), "ACGT")
 
     def test_info_content(self):
-        self.assertAlmostEqual(
-            info_content([3, 1, 0, 0]), 1.188721875540867, places=3
-        )
+        self.assertAlmostEqual(info_content([3, 1, 0, 0]), 1.188721875540867, places=3)
         self.assertEqual(info_content([0, 0, 0, 0]), 0.0)
         with self.assertRaises(ValueError):
             info_content([-1, 2])
 
     def test_consensus_score(self):
-        self.assertEqual(
-            consensus_score(["ATGCGTAC", "ATGCGTTC"], [1, 1], 4), 8
-        )
+        self.assertEqual(consensus_score(["ATGCGTAC", "ATGCGTTC"], [1, 1], 4), 8)
 
     def test_windows(self):
         self.assertEqual(windows("ACGT", 2), ["AC", "CG", "GT"])
@@ -311,6 +322,27 @@ class TestLab5MotifScore(unittest.TestCase):
             brute_force_motif(["ATGC", "AT"], 5)
         with self.assertRaises(ValueError):
             brute_force_motif([], 3)
+
+    def test_brute_force_motif_parallel(self):
+        test_cases = [
+            (["ATGCGTAC", "ATGCGTTC", "ATGTGTAC"], 4),
+            (["AAAA", "AAAA"], 2),
+            (["ACGT", "TGCA"], 2),
+            (["ATGC"], 2),
+            (["ACGTAC", "ACGTAC"], 3),
+        ]
+
+        for dna, motif_length in test_cases:
+            expected = brute_force_motif(dna, motif_length)
+
+            for k in (1, 2, 4):
+                with self.subTest(dna=dna, length=motif_length, workers=k):
+                    actual = brute_force_motif_parallel(
+                        dna,
+                        motif_length,
+                        max_workers=k,
+                    )
+                    self.assertEqual(actual, expected)
 
 
 class TestLab6MotifSearch(unittest.TestCase):
@@ -371,6 +403,28 @@ class TestLab7Rearrangements(unittest.TestCase):
         self.assertEqual(max(table.values()), 4)
         self.assertEqual(table[(1, 2, 3, 4, 5)], 0)
         self.assertEqual(bfs_distances(1), {(1,): 0})
+
+    def test_bfs_distances_parallel(self):
+        test_cases = [
+            (1, False),
+            (3, False),
+            (4, False),
+            (5, False),
+            (3, True),
+            (5, True),
+        ]
+
+        for n, prefix_only in test_cases:
+            expected = bfs_distances(n, prefix_only=prefix_only)
+
+            for k in (1, 2, 4):
+                with self.subTest(n=n, prefix_only=prefix_only, workers=k):
+                    actual = bfs_distances_parallel(
+                        n,
+                        prefix_only=prefix_only,
+                        max_workers=k,
+                    )
+                    self.assertEqual(actual, expected)
 
     def test_pancake_sort(self):
         self.assertEqual(pancake_sort((3, 1, 4, 2)), [3, 4, 2, 3])

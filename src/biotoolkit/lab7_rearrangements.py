@@ -9,11 +9,14 @@ exactly once.
 from __future__ import annotations
 
 from collections import deque
+from concurrent.futures import ProcessPoolExecutor
+import os
 
 __all__ = [
     "reverse",
     "simple_reversal_sort",
     "bfs_distances",
+    "bfs_distances_parallel",
     "pancake_sort",
 ]
 
@@ -31,7 +34,7 @@ def reverse(p, i: int, j: int):
     """Reverse the 1-based inclusive segment ``p[i..j]`` and return a tuple."""
 
     p = list(p)
-    return tuple(p[:i - 1] + p[i - 1:j][::-1] + p[j:])
+    return tuple(p[: i - 1] + p[i - 1 : j][::-1] + p[j:])
 
 
 def simple_reversal_sort(p) -> list:
@@ -71,6 +74,74 @@ def bfs_distances(n: int, prefix_only: bool = False) -> dict:
                 if r not in dist:
                     dist[r] = dist[p] + 1
                     q.append(r)
+    return dist
+
+
+def _expand_bfs_frontier(args):
+    frontier_chunk, n, prefix_only = args
+
+    neighbors = set()
+
+    for p in frontier_chunk:
+        positions = [1] if prefix_only else range(1, n)
+
+        for i in positions:
+            for j in range(i + 1, n + 1):
+                neighbors.add(reverse(p, i, j))
+
+    return tuple(neighbors)
+
+
+def bfs_distances_parallel(
+    n: int,
+    prefix_only: bool = False,
+    max_workers: int | None = None,
+) -> dict:
+    """Return BFS distances using parallel frontier expansion."""
+
+    if n < 0:
+        raise ValueError("n must be non-negative")
+
+    ident = tuple(range(1, n + 1))
+    dist = {ident: 0}
+
+    frontier = [ident]
+    current_distance = 0
+
+    with ProcessPoolExecutor(max_workers=max_workers) as executor:
+
+        worker_count = max_workers if max_workers is not None else (os.cpu_count() or 1)
+
+        while frontier:
+
+            chunk_size = max(
+                1,
+                (len(frontier) + worker_count - 1) // worker_count,
+            )
+
+            tasks = [
+                (
+                    frontier[i : i + chunk_size],
+                    n,
+                    prefix_only,
+                )
+                for i in range(0, len(frontier), chunk_size)
+            ]
+
+            next_frontier = []
+
+            results = executor.map(_expand_bfs_frontier, tasks)
+
+            for neighbors in results:
+                for permutation in neighbors:
+
+                    if permutation not in dist:
+                        dist[permutation] = current_distance + 1
+                        next_frontier.append(permutation)
+
+            frontier = next_frontier
+            current_distance += 1
+
     return dist
 
 

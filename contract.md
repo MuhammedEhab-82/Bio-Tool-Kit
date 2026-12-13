@@ -30,19 +30,19 @@ orchestration.
 
 ### 1.3 Indexing
 
-| Function / stage | Convention |
-| --- | --- |
-| `lab1_dna.find_sites` | **0-based** start offsets |
-| `lab1_dna.most_gc_rich_window` | **0-based** window start |
-| `lab2_ops.digest` | 0-based cut positions (`site_start + cut_offset`) |
-| Pipeline Stage 2 positions | **1-based** biological coordinates |
-| Pipeline Stage 4 points | coordinate values (integers), not an index into a sequence |
-| `lab5_motif_score.consensus_score` | **1-based** motif start positions |
-| `lab5_motif_score.brute_force_motif` | **1-based** motif start positions |
-| `lab6_motif_search.nearest_windows` | **1-based** motif start positions |
-| `lab7_rearrangements.reverse` | **1-based inclusive** endpoints |
-| `lab7_rearrangements.simple_reversal_sort` / `pancake_sort` | **1-based inclusive** reversal endpoints |
-| Permutations | values `1..n`, each exactly once |
+| Function / stage                                            | Convention                                                 |
+| ----------------------------------------------------------- | ---------------------------------------------------------- |
+| `lab1_dna.find_sites`                                       | **0-based** start offsets                                  |
+| `lab1_dna.most_gc_rich_window`                              | **0-based** window start                                   |
+| `lab2_ops.digest`                                           | 0-based cut positions (`site_start + cut_offset`)          |
+| Pipeline Stage 2 positions                                  | **1-based** biological coordinates                         |
+| Pipeline Stage 4 points                                     | coordinate values (integers), not an index into a sequence |
+| `lab5_motif_score.consensus_score`                          | **1-based** motif start positions                          |
+| `lab5_motif_score.brute_force_motif`                        | **1-based** motif start positions                          |
+| `lab6_motif_search.nearest_windows`                         | **1-based** motif start positions                          |
+| `lab7_rearrangements.reverse`                               | **1-based inclusive** endpoints                            |
+| `lab7_rearrangements.simple_reversal_sort` / `pancake_sort` | **1-based inclusive** reversal endpoints                   |
+| Permutations                                                | values `1..n`, each exactly once                           |
 
 ### 1.4 Determinism
 
@@ -74,17 +74,17 @@ def parse_fasta(text: str) -> list[tuple[str, str]]
 def storage_mb(seq: str) -> float
 ```
 
-| Function | Responsibility and edge cases |
-| --- | --- |
-| `complement` | Watson-Crick complement. Empty string maps to `""`. Invalid character raises `ValueError`. |
-| `reverse_complement` | Reverse complement. Empty string maps to `""`. |
-| `gc_content` | Fraction of C/G. Empty sequence returns `0.0`. Non-ACGT characters are ignored for counting. |
-| `hydrogen_bonds` | A-T = 2, C-G = 3. Empty sequence returns `0`. Invalid character raises `ValueError`. |
-| `is_palindromic_site` | `seq == reverse_complement(seq)`. Empty string returns `True`. |
-| `find_sites` | All **0-based** start offsets, including overlapping matches. Empty `site` raises `ValueError`. |
-| `most_gc_rich_window` | Returns `(0-based start, gc_fraction)`. Ties choose the earliest window. Non-positive or oversized `window` raises `ValueError`. |
-| `parse_fasta` | Returns `(name, sequence)` pairs. The name is the first header token. Sequences are concatenated and upper-cased. Missing header or leading sequence data raises `ValueError`. |
-| `storage_mb` | `len(seq) / (1024 * 1024)` (1 byte per character). Empty sequence returns `0.0`. |
+| Function              | Responsibility and edge cases                                                                                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `complement`          | Watson-Crick complement. Empty string maps to `""`. Invalid character raises `ValueError`.                                                                                     |
+| `reverse_complement`  | Reverse complement. Empty string maps to `""`.                                                                                                                                 |
+| `gc_content`          | Fraction of C/G. Empty sequence returns `0.0`. Non-ACGT characters are ignored for counting.                                                                                   |
+| `hydrogen_bonds`      | A-T = 2, C-G = 3. Empty sequence returns `0`. Invalid character raises `ValueError`.                                                                                           |
+| `is_palindromic_site` | `seq == reverse_complement(seq)`. Empty string returns `True`.                                                                                                                 |
+| `find_sites`          | All **0-based** start offsets, including overlapping matches. Empty `site` raises `ValueError`.                                                                                |
+| `most_gc_rich_window` | Returns `(0-based start, gc_fraction)`. Ties choose the earliest window. Non-positive or oversized `window` raises `ValueError`.                                               |
+| `parse_fasta`         | Returns `(name, sequence)` pairs. The name is the first header token. Sequences are concatenated and upper-cased. Missing header or leading sequence data raises `ValueError`. |
+| `storage_mb`          | `len(seq) / (1024 * 1024)` (1 byte per character). Empty sequence returns `0.0`.                                                                                               |
 
 ---
 
@@ -106,16 +106,17 @@ def copy_sequential(s: str, n: int) -> tuple[list[str], int]
 def copy_doubling(s: str, n: int) -> tuple[list[str], int]
 ```
 
-| Function | Responsibility and edge cases |
-| --- | --- |
-| `transcribe` | Replaces `T` with `U`. Case-insensitive. |
-| `translate` | Translates from the first `ATG` to the first stop codon. `U` is treated as `T`. No start codon returns `""`. A trailing incomplete codon is ignored. A complete invalid codon raises `ValueError`. |
-| `classify` | Returns `"Silent"`, `"Missense"`, `"Nonsense"`, or `"Frameshift"` using the supplied lab logic. |
-| `pcr_copies` | `(1 + efficiency) ** cycles`. |
-| `cycles_needed` | Smallest cycle count reaching `target`. Returns `0` when already reached. Non-positive efficiency with `target > 1` raises `ValueError` instead of looping forever. |
-| `digest` | Returns fragments in sequence order, preserving input case. No sites returns the whole sequence as one fragment. Empty `site` raises `ValueError`. |
-| `copy_sequential` | Returns `(copies, 2**n)`. |
-| `copy_doubling` | Returns `(copies, n)`. |
+| Function                   | Responsibility and edge cases                                                                                                                                                                      |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `transcribe`               | Replaces `T` with `U`. Case-insensitive.                                                                                                                                                           |
+| `translate`                | Translates from the first `ATG` to the first stop codon. `U` is treated as `T`. No start codon returns `""`. A trailing incomplete codon is ignored. A complete invalid codon raises `ValueError`. |
+| `classify`                 | Returns `"Silent"`, `"Missense"`, `"Nonsense"`, or `"Frameshift"` using the supplied lab logic.                                                                                                    |
+| `pcr_copies`               | `(1 + efficiency) ** cycles`.                                                                                                                                                                      |
+| `cycles_needed`            | Smallest cycle count reaching `target`. Returns `0` when already reached. Non-positive efficiency with `target > 1` raises `ValueError` instead of looping forever.                                |
+| `digest`                   | Returns fragments in sequence order, preserving input case. No sites returns the whole sequence as one fragment. Empty `site` raises `ValueError`.                                                 |
+| `copy_sequential`          | Returns `(copies, 2**n)`.                                                                                                                                                                          |
+| `copy_doubling`            | Returns `(copies, n)`.                                                                                                                                                                             |
+| `brute_force_pdp_parallel` | Parallel version of `brute_force_pdp`. Uses multiple processes when configured; returns the same canonically sorted solutions.                                                                     |
 
 ---
 
@@ -127,15 +128,18 @@ def copy_doubling(s: str, n: int) -> tuple[list[str], int]
 def delta_multiset(X: list[int]) -> collections.Counter
 def n_from_len(m: int) -> int | None
 def brute_force_pdp(L: list[int]) -> list[list[int]]
+def brute_force_pdp_parallel(
+    L: list[int], max_workers: int | None = None
+) -> list[list[int]]
 def mirror(X: list[int]) -> list[int]
 ```
 
-| Function | Responsibility and edge cases |
-| --- | --- |
-| `delta_multiset` | Pairwise absolute differences as a `Counter`, preserving multiplicity. |
-| `n_from_len` | Returns `n` when `n * (n - 1) // 2 == m`, otherwise `None`. |
+| Function          | Responsibility and edge cases                                                                                                                           |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `delta_multiset`  | Pairwise absolute differences as a `Counter`, preserving multiplicity.                                                                                  |
+| `n_from_len`      | Returns `n` when `n * (n - 1) // 2 == m`, otherwise `None`.                                                                                             |
 | `brute_force_pdp` | Returns all sorted point sets containing `0` and `max(L)`. Empty `L`, or a length that is not triangular, returns `[]`. Results are sorted canonically. |
-| `mirror` | Returns `sorted(max(X) - x for x in X)`. Empty input returns `[]`. |
+| `mirror`          | Returns `sorted(max(X) - x for x in X)`. Empty input returns `[]`.                                                                                      |
 
 ---
 
@@ -150,14 +154,17 @@ def partial_digest(L: list[int]) -> tuple[list[list[int]], dict]
 def place(L: collections.Counter, X: list[int], w: int,
           sols: list[list[int]], stats: dict) -> None
 def spdp(gamma: list[int], lam: list[int]) -> tuple
+def brute_force_motif_parallel(
+    dna: list[str], l: int, max_workers: int | None = None
+) -> tuple
 ```
 
-| Function | Responsibility and edge cases |
-| --- | --- |
-| `distances` | Multiset of `abs(y - x)` for `x` in `X`. |
+| Function         | Responsibility and edge cases                                                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `distances`      | Multiset of `abs(y - x)` for `x` in `X`.                                                                                                               |
 | `partial_digest` | Returns `(solutions, stats)` with `stats == {"calls": int, "tested": int}`. Empty `L` returns `([], {"calls": 0, "tested": 0})`. Solutions are sorted. |
-| `place` | Exact recursive branch-and-bound helper from Lab 4. Mutates `sols` and `stats`. |
-| `spdp` | Returns `(w, pairs, solutions)`. Solutions are sorted. Fewer than two `gamma` values raises `ValueError`. |
+| `place`          | Exact recursive branch-and-bound helper from Lab 4. Mutates `sols` and `stats`.                                                                        |
+| `spdp`           | Returns `(w, pairs, solutions)`. Solutions are sorted. Fewer than two `gamma` values raises `ValueError`.                                              |
 
 ---
 
@@ -177,16 +184,16 @@ def greedy_motif_search(dna: list[str], l: int) -> list[str]
 def brute_force_motif(dna: list[str], l: int) -> tuple
 ```
 
-| Function | Responsibility and edge cases |
-| --- | --- |
-| `profile` | `{base: [counts...]}` for `A`, `C`, `G`, `T`. Empty input, empty strings, or unequal lengths raise `ValueError`. |
-| `consensus` | Most common base per column. Ties use `Counter.most_common` insertion order. Empty or unequal input raises `ValueError`. |
-| `score` | Sum of maximum per-column counts. |
-| `info_content` | `2 + sum(p * log2(p))` over positive counts. All-zero counts return `0.0`. Negative counts raise `ValueError`. |
-| `consensus_score` | Scores substrings at **1-based** start positions `s` for length `l`. |
-| `windows` | Returns every length-`l` window of `s`. Non-positive `l` or `l > len(s)` raises `ValueError`. |
+| Function              | Responsibility and edge cases                                                                                                     |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `profile`             | `{base: [counts...]}` for `A`, `C`, `G`, `T`. Empty input, empty strings, or unequal lengths raise `ValueError`.                  |
+| `consensus`           | Most common base per column. Ties use `Counter.most_common` insertion order. Empty or unequal input raises `ValueError`.          |
+| `score`               | Sum of maximum per-column counts.                                                                                                 |
+| `info_content`        | `2 + sum(p * log2(p))` over positive counts. All-zero counts return `0.0`. Negative counts raise `ValueError`.                    |
+| `consensus_score`     | Scores substrings at **1-based** start positions `s` for length `l`.                                                              |
+| `windows`             | Returns every length-`l` window of `s`. Non-positive `l` or `l > len(s)` raises `ValueError`.                                     |
 | `greedy_motif_search` | Returns one motif per sequence. Requires at least two sequences. Motif length must be positive and no longer than every sequence. |
-| `brute_force_motif` | Returns `(1-based positions, score)`. Requires at least one sequence and a valid motif length. |
+| `brute_force_motif`   | Returns `(1-based positions, score)`. Requires at least one sequence and a valid motif length.                                    |
 
 ---
 
@@ -203,15 +210,19 @@ def total_distance(w: str, dna: list[str]) -> int
 def brute_force_median(dna: list[str], l: int) -> tuple[str, int]
 def nearest_windows(v: str, dna: list[str]) -> list[int]
 def median_string_bb(dna: list[str], l: int) -> tuple
+def bfs_distances_parallel(
+    n: int, prefix_only: bool = False, max_workers: int | None = None
+) -> dict
 ```
 
-| Function | Responsibility and edge cases |
-| --- | --- |
-| `hamming` | Counts mismatches over aligned characters only. |
-| `total_distance` | Sum of minimum Hamming distances from `w` to each sequence. Empty `dna`, non-positive length, or a motif longer than a sequence raises `ValueError`. |
-| `brute_force_median` | Returns `(median, distance)`. Uses lexicographic tie-breaking via `min`. |
-| `nearest_windows` | Returns **1-based** nearest-window positions. Invalid lengths raise `ValueError`. |
-| `median_string_bb` | Returns `(median, distance, visited_nodes, leaves)`. Invalid lengths raise `ValueError`. |
+| Function                 | Responsibility and edge cases                                                                                                                            |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hamming`                | Counts mismatches over aligned characters only.                                                                                                          |
+| `total_distance`         | Sum of minimum Hamming distances from `w` to each sequence. Empty `dna`, non-positive length, or a motif longer than a sequence raises `ValueError`.     |
+| `brute_force_median`     | Returns `(median, distance)`. Uses lexicographic tie-breaking via `min`.                                                                                 |
+| `nearest_windows`        | Returns **1-based** nearest-window positions. Invalid lengths raise `ValueError`.                                                                        |
+| `median_string_bb`       | Returns `(median, distance, visited_nodes, leaves)`. Invalid lengths raise `ValueError`.                                                                 |
+| `bfs_distances_parallel` | Parallel level-synchronous BFS. Workers expand frontier partitions; local and global deduplication preserve the same distance mapping as sequential BFS. |
 
 ---
 
@@ -227,12 +238,12 @@ def bfs_distances(n: int, prefix_only: bool = False) -> dict
 def pancake_sort(p) -> list
 ```
 
-| Function | Responsibility and edge cases |
-| --- | --- |
-| `reverse` | Reverses the **1-based inclusive** segment `i..j` and returns a tuple. |
-| `simple_reversal_sort` | Returns `[((i, j), permutation), ...]`. Length-0 and length-1 permutations return `[]`. Invalid permutations raise `ValueError`. |
-| `bfs_distances` | Returns a dictionary mapping every reachable permutation to its distance from the identity. `n=1` yields `{(1,): 0}`. Negative `n` raises `ValueError`. |
-| `pancake_sort` | Returns the list of 1-based prefix-flip sizes. Length-0 and length-1 permutations return `[]`. Invalid permutations raise `ValueError`. |
+| Function               | Responsibility and edge cases                                                                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reverse`              | Reverses the **1-based inclusive** segment `i..j` and returns a tuple.                                                                                  |
+| `simple_reversal_sort` | Returns `[((i, j), permutation), ...]`. Length-0 and length-1 permutations return `[]`. Invalid permutations raise `ValueError`.                        |
+| `bfs_distances`        | Returns a dictionary mapping every reachable permutation to its distance from the identity. `n=1` yields `{(1,): 0}`. Negative `n` raises `ValueError`. |
+| `pancake_sort`         | Returns the list of 1-based prefix-flip sizes. Length-0 and length-1 permutations return `[]`. Invalid permutations raise `ValueError`.                 |
 
 ---
 
@@ -353,20 +364,43 @@ Subcommands: `fasta`, `translate`, `mutate`, `digest`, `pdp-brute`, `pdp-bb`,
 
 ---
 
-## 12. Ownership and review
+---
+
+## 12. Parallel Processing (Bonus A)
+
+Bonus A introduces parallel alternatives to three existing algorithms using
+Python's `concurrent.futures.ProcessPoolExecutor`.
+
+| Parallel API                 | Sequential counterpart | Parallelization strategy                                                             |
+| ---------------------------- | ---------------------- | ------------------------------------------------------------------------------------ |
+| `brute_force_pdp_parallel`   | `brute_force_pdp`      | Partitions the search by candidate points.                                           |
+| `brute_force_motif_parallel` | `brute_force_motif`    | Partitions candidate motif start positions.                                          |
+| `bfs_distances_parallel`     | `bfs_distances`        | Expands BFS frontier partitions level by level, with local and global deduplication. |
+
+All parallel functions accept an optional `max_workers` argument. When omitted,
+the executor chooses its default worker count.
+
+The original sequential functions remain available and unchanged. Parallel
+functions preserve their corresponding sequential results. Parallel execution
+may be slower for small workloads because of process startup and communication
+overhead.
+
+Benchmark results and methodology are documented in `BONUS_A_REPORT.md`.
+
+## 13. Ownership and review
 
 Team member names are not available in the supplied workspace. Replace the
 placeholders below before submission.
 
-| Module | Primary owner | Secondary reviewer |
-| --- | --- | --- |
-| `lab1_dna.py` | `[PRIMARY_OWNER_LAB1]` | `[SECONDARY_REVIEWER_LAB1]` |
-| `lab2_ops.py` | `[PRIMARY_OWNER_LAB2]` | `[SECONDARY_REVIEWER_LAB2]` |
-| `lab3_pdp_brute.py` | `[PRIMARY_OWNER_LAB3]` | `[SECONDARY_REVIEWER_LAB3]` |
-| `lab4_pdp_bb.py` | `[PRIMARY_OWNER_LAB4]` | `[SECONDARY_REVIEWER_LAB4]` |
-| `lab5_motif_score.py` | `[PRIMARY_OWNER_LAB5]` | `[SECONDARY_REVIEWER_LAB5]` |
-| `lab6_motif_search.py` | `[PRIMARY_OWNER_LAB6]` | `[SECONDARY_REVIEWER_LAB6]` |
-| `lab7_rearrangements.py` | `[PRIMARY_OWNER_LAB7]` | `[SECONDARY_REVIEWER_LAB7]` |
-| `pipeline.py` | `[PRIMARY_OWNER_PIPELINE]` | `[SECONDARY_REVIEWER_PIPELINE]` |
-| `repl.py` / `cli.py` | `[PRIMARY_OWNER_INTERFACES]` | `[SECONDARY_REVIEWER_INTERFACES]` |
-| `tests/` | `[PRIMARY_OWNER_TESTS]` | `[SECONDARY_REVIEWER_TESTS]` |
+| Module                   | Primary owner                | Secondary reviewer                |
+| ------------------------ | ---------------------------- | --------------------------------- |
+| `lab1_dna.py`            | `[PRIMARY_OWNER_LAB1]`       | `[SECONDARY_REVIEWER_LAB1]`       |
+| `lab2_ops.py`            | `[PRIMARY_OWNER_LAB2]`       | `[SECONDARY_REVIEWER_LAB2]`       |
+| `lab3_pdp_brute.py`      | `[PRIMARY_OWNER_LAB3]`       | `[SECONDARY_REVIEWER_LAB3]`       |
+| `lab4_pdp_bb.py`         | `[PRIMARY_OWNER_LAB4]`       | `[SECONDARY_REVIEWER_LAB4]`       |
+| `lab5_motif_score.py`    | `[PRIMARY_OWNER_LAB5]`       | `[SECONDARY_REVIEWER_LAB5]`       |
+| `lab6_motif_search.py`   | `[PRIMARY_OWNER_LAB6]`       | `[SECONDARY_REVIEWER_LAB6]`       |
+| `lab7_rearrangements.py` | `[PRIMARY_OWNER_LAB7]`       | `[SECONDARY_REVIEWER_LAB7]`       |
+| `pipeline.py`            | `[PRIMARY_OWNER_PIPELINE]`   | `[SECONDARY_REVIEWER_PIPELINE]`   |
+| `repl.py` / `cli.py`     | `[PRIMARY_OWNER_INTERFACES]` | `[SECONDARY_REVIEWER_INTERFACES]` |
+| `tests/`                 | `[PRIMARY_OWNER_TESTS]`      | `[SECONDARY_REVIEWER_TESTS]`      |
