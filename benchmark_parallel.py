@@ -1,5 +1,6 @@
 """Benchmark sequential and parallel implementations of Bio-Tool-Kit."""
 
+import os
 import random
 import statistics
 import sys
@@ -28,17 +29,24 @@ WORKER_COUNTS = [1, 2, 4, 8]
 REPEATS = 3
 
 
-def median_runtime(function, repeats=REPEATS):
-    """Return the median runtime and the last function result."""
+def median_runtime(function, expected_result, label, repeats=REPEATS):
+    """Return the median runtime after validating every execution."""
     durations = []
-    result = None
 
-    for _ in range(repeats):
+    for run in range(repeats):
         start = time.perf_counter()
         result = function()
-        durations.append(time.perf_counter() - start)
+        elapsed = time.perf_counter() - start
 
-    return statistics.median(durations), result
+        # Validate after timing so comparison overhead is excluded.
+        if result != expected_result:
+            raise AssertionError(
+                f"{label}: result mismatch on run {run + 1}"
+            )
+
+        durations.append(elapsed)
+
+    return statistics.median(durations)
 
 
 def benchmark(name, sequential_function, parallel_function):
@@ -46,26 +54,47 @@ def benchmark(name, sequential_function, parallel_function):
     print(f"Benchmark: {name}")
     print("=" * 65)
 
-    # Calculate the reference result and verify the parallel versions.
+    # Calculate the reference result.
     expected = sequential_function()
 
+    # Validate every parallel worker configuration before benchmarking.
     for workers in WORKER_COUNTS:
         actual = parallel_function(workers)
+
         if actual != expected:
-            raise AssertionError(f"{name}: results differ with max_workers={workers}")
+            raise AssertionError(
+                f"{name}: results differ with max_workers={workers}"
+            )
 
-    print("Result validation: PASS")
+    print("Initial result validation: PASS")
 
-    sequential_time, _ = median_runtime(sequential_function)
+    # Every sequential timed run is also checked against the reference.
+    sequential_time = median_runtime(
+        sequential_function,
+        expected,
+        f"{name} sequential",
+    )
+
     print(f"Sequential median: {sequential_time:.4f} seconds")
     print("-" * 65)
     print(f"{'Workers':<12}{'Median (s)':<18}{'Speedup':<15}")
 
     for workers in WORKER_COUNTS:
-        parallel_time, _ = median_runtime(lambda: parallel_function(workers))
+        parallel_time = median_runtime(
+            lambda: parallel_function(workers),
+            expected,
+            f"{name} parallel (K={workers})",
+        )
+
         speedup = sequential_time / parallel_time
 
-        print(f"{workers:<12}" f"{parallel_time:<18.4f}" f"{speedup:.2f}x")
+        print(
+            f"{workers:<12}"
+            f"{parallel_time:<18.4f}"
+            f"{speedup:.2f}x"
+        )
+
+    print("All timed executions passed result validation.")
 
 
 def run_pdp_benchmark():
@@ -76,7 +105,10 @@ def run_pdp_benchmark():
     benchmark(
         "Partial Digest Problem (PDP)",
         lambda: brute_force_pdp(distances),
-        lambda workers: brute_force_pdp_parallel(distances, max_workers=workers),
+        lambda workers: brute_force_pdp_parallel(
+            distances,
+            max_workers=workers,
+        ),
     )
 
 
@@ -90,7 +122,9 @@ def run_motif_benchmark():
         "Motif Brute Force",
         lambda: brute_force_motif(dna, motif_length),
         lambda workers: brute_force_motif_parallel(
-            dna, motif_length, max_workers=workers
+            dna,
+            motif_length,
+            max_workers=workers,
         ),
     )
 
@@ -113,10 +147,11 @@ def run_bfs_benchmark():
 
 def main():
     print("Bio-Tool-Kit Parallel Processing Benchmark")
-    print(f"Logical CPUs: {__import__('os').cpu_count()}")
+    print(f"Logical CPUs: {os.cpu_count()}")
     print(f"Worker counts: {WORKER_COUNTS}")
     print(f"Timed repetitions per configuration: {REPEATS}")
     print("\nNote: process startup time is included in parallel timings.")
+    print("Result comparisons are performed outside the timed section.")
 
     run_pdp_benchmark()
     run_motif_benchmark()

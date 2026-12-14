@@ -216,7 +216,7 @@ def run_pipeline(
     lines.append(SECTION_HEADERS[0])
     records: list[tuple[str, str]] = []
     try:
-        records = parse_fasta(fasta_text)
+        records = list(parse_fasta(fasta_text).items())
         lines.append(f"Records: {len(records)}")
         for name, seq in records:
             lines.append(
@@ -242,7 +242,7 @@ def run_pipeline(
         lines.append(f"Enzyme: {enzyme}")
         for name, seq in records:
             try:
-                positions = [i + 1 for i in find_sites(seq, enzyme)]
+                positions = find_sites(seq, enzyme)
             except Exception as exc:
                 lines.append(f"  {name}: error: {exc}")
                 positions = []

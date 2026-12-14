@@ -32,7 +32,7 @@ orchestration.
 
 | Function / stage                                            | Convention                                                 |
 | ----------------------------------------------------------- | ---------------------------------------------------------- |
-| `lab1_dna.find_sites`                                       | **0-based** start offsets                                  |
+| `lab1_dna.find_sites`                                       | **1-based** biological start positions                                  |
 | `lab1_dna.most_gc_rich_window`                              | **0-based** window start                                   |
 | `lab2_ops.digest`                                           | 0-based cut positions (`site_start + cut_offset`)          |
 | Pipeline Stage 2 positions                                  | **1-based** biological coordinates                         |
@@ -69,8 +69,8 @@ def gc_content(seq: str) -> float
 def hydrogen_bonds(seq: str) -> int
 def is_palindromic_site(seq: str) -> bool
 def find_sites(seq: str, site: str) -> list[int]
-def most_gc_rich_window(seq: str, window: int) -> tuple[int, float]
-def parse_fasta(text: str) -> list[tuple[str, str]]
+def most_gc_rich_window(seq: str, window: int) -> tuple[int, str, float]
+def parse_fasta(text: str) -> dict[str, str]
 def storage_mb(seq: str) -> float
 ```
 
@@ -81,9 +81,9 @@ def storage_mb(seq: str) -> float
 | `gc_content`          | Fraction of C/G. Empty sequence returns `0.0`. Non-ACGT characters are ignored for counting.                                                                                   |
 | `hydrogen_bonds`      | A-T = 2, C-G = 3. Empty sequence returns `0`. Invalid character raises `ValueError`.                                                                                           |
 | `is_palindromic_site` | `seq == reverse_complement(seq)`. Empty string returns `True`.                                                                                                                 |
-| `find_sites`          | All **0-based** start offsets, including overlapping matches. Empty `site` raises `ValueError`.                                                                                |
-| `most_gc_rich_window` | Returns `(0-based start, gc_fraction)`. Ties choose the earliest window. Non-positive or oversized `window` raises `ValueError`.                                               |
-| `parse_fasta`         | Returns `(name, sequence)` pairs. The name is the first header token. Sequences are concatenated and upper-cased. Missing header or leading sequence data raises `ValueError`. |
+| `find_sites`          | All **1-based** biological start positions, including overlapping matches. Empty `site` raises `ValueError`.                                                                                |
+| `most_gc_rich_window` | Returns `(0-based start, window_sequence, gc_fraction)`. Ties choose the earliest window. Non-positive or oversized `window` raises `ValueError`.                                               |
+| `parse_fasta`         | Returns a dictionary mapping the first header token to each concatenated, upper-cased sequence. Missing header or leading sequence data raises `ValueError`. |
 | `storage_mb`          | `len(seq) / (1024 * 1024)` (1 byte per character). Empty sequence returns `0.0`.                                                                                               |
 
 ---
@@ -154,9 +154,7 @@ def partial_digest(L: list[int]) -> tuple[list[list[int]], dict]
 def place(L: collections.Counter, X: list[int], w: int,
           sols: list[list[int]], stats: dict) -> None
 def spdp(gamma: list[int], lam: list[int]) -> tuple
-def brute_force_motif_parallel(
-    dna: list[str], l: int, max_workers: int | None = None
-) -> tuple
+def spdp(gamma: list[int], lam: list[int]) -> tuple
 ```
 
 | Function         | Responsibility and edge cases                                                                                                                          |
@@ -182,6 +180,9 @@ def consensus_score(dna: list[str], s: list[int], l: int) -> int
 def windows(s: str, l: int) -> list[str]
 def greedy_motif_search(dna: list[str], l: int) -> list[str]
 def brute_force_motif(dna: list[str], l: int) -> tuple
+def brute_force_motif_parallel(
+    dna: list[str], l: int, max_workers: int | None = None
+) -> tuple
 ```
 
 | Function              | Responsibility and edge cases                                                                                                     |
@@ -210,9 +211,6 @@ def total_distance(w: str, dna: list[str]) -> int
 def brute_force_median(dna: list[str], l: int) -> tuple[str, int]
 def nearest_windows(v: str, dna: list[str]) -> list[int]
 def median_string_bb(dna: list[str], l: int) -> tuple
-def bfs_distances_parallel(
-    n: int, prefix_only: bool = False, max_workers: int | None = None
-) -> dict
 ```
 
 | Function                 | Responsibility and edge cases                                                                                                                            |
@@ -236,6 +234,9 @@ def reverse(p, i: int, j: int)
 def simple_reversal_sort(p) -> list
 def bfs_distances(n: int, prefix_only: bool = False) -> dict
 def pancake_sort(p) -> list
+def bfs_distances_parallel(
+    n: int, prefix_only: bool = False, max_workers: int | None = None
+) -> dict
 ```
 
 | Function               | Responsibility and edge cases                                                                                                                           |
