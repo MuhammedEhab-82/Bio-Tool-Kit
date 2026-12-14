@@ -108,35 +108,60 @@ class TestLab1DNA(unittest.TestCase):
         self.assertTrue(is_palindromic_site(""))
 
     def test_find_sites(self):
-        self.assertEqual(find_sites("ATGCGTACGT", "CGT"), [3, 7])
-        self.assertEqual(find_sites("AAAA", "AA"), [0, 1, 2])
+        self.assertEqual(find_sites("ATGCGTACGT", "CGT"), [4, 8])
+        self.assertEqual(find_sites("AAAA", "AA"), [1, 2, 3])
         self.assertEqual(find_sites("ATGC", "GG"), [])
-        self.assertEqual(find_sites("atgcgtacgt", "cgt"), [3, 7])
+        self.assertEqual(find_sites("atgcgtacgt", "cgt"), [4, 8])
+
         with self.assertRaises(ValueError):
             find_sites("ATGC", "")
 
     def test_most_gc_rich_window(self):
-        self.assertEqual(most_gc_rich_window("ATGCGCAT", 3), (2, 1.0))
-        self.assertEqual(most_gc_rich_window("ATATAT", 2), (0, 0.0))
-        self.assertEqual(most_gc_rich_window("GCGC", 4), (0, 1.0))
+        self.assertEqual(
+            most_gc_rich_window("ATGCGCAT", 3),
+            (2, "GCG", 1.0)
+        )
+
+        self.assertEqual(
+            most_gc_rich_window("ATATAT", 2),
+            (0, "AT", 0.0)
+        )
+
+        self.assertEqual(
+            most_gc_rich_window("GCGC", 4),
+            (0, "GCGC", 1.0)
+        )
+
         with self.assertRaises(ValueError):
             most_gc_rich_window("ATGC", 5)
+
         with self.assertRaises(ValueError):
             most_gc_rich_window("ATGC", 0)
 
     def test_parse_fasta(self):
         text = ">seq1 description\nATG C\nGG\n\n>seq2\nTT\n"
-        self.assertEqual(parse_fasta(text), [("seq1", "ATGCGG"), ("seq2", "TT")])
-        self.assertEqual(parse_fasta(">only\nacgt\n"), [("only", "ACGT")])
+
+        self.assertEqual(
+            parse_fasta(text),
+            {
+                "seq1": "ATGCGG",
+                "seq2": "TT"
+            }
+        )
+
+        self.assertEqual(
+            parse_fasta(">only\nacgt\n"),
+            {"only": "ACGT"}
+        )
+
         with self.assertRaises(ValueError):
             parse_fasta("ATGC\n")
+
         with self.assertRaises(ValueError):
             parse_fasta("")
-
     def test_storage_mb(self):
         self.assertAlmostEqual(storage_mb("A" * 1024), 0.0009765625, places=10)
         self.assertEqual(storage_mb(""), 0.0)
-
 
 class TestLab2Ops(unittest.TestCase):
     def test_transcribe(self):

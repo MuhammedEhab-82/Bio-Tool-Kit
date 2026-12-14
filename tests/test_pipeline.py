@@ -240,11 +240,11 @@ class TestReplBehaviour(unittest.TestCase):
 
         output, _ = execute_line('sites = find_sites(seq, "ATGC")', env, registry)
         self.assertEqual(output, "")
-        self.assertEqual(env["sites"], [0])
+        self.assertEqual(env["sites"], [1])
 
         output, _ = execute_line("ls", env, registry)
         self.assertIn("seq = 'ATGC'", output)
-        self.assertIn("sites = [0]", output)
+        self.assertIn("sites = [1]", output)
 
     def test_help_and_quit(self):
         registry = build_registry()

@@ -16,7 +16,7 @@ C = {
     "mint": "#70D6C2", "mint_dark": "#397F76", "blue": "#91BCEB",
     "blue_dark": "#355F87", "gold": "#E1C58A", "green": "#A5D5A9",
     "pink": "#D8A4C3", "text": "#F1F6F6", "muted": "#B0BEC5",
-    "dim": "#82939B",
+    "dim": "#8ED4F5",
 }
 
 FONT = "Segoe UI"
@@ -323,7 +323,7 @@ class BioKitGUI:
         try:
             file_path = Path(path)
             fasta_text = file_path.read_text(encoding="utf-8")
-            records = parse_fasta(fasta_text)
+            records = list(parse_fasta(fasta_text).items())
 
             if not records:
                 raise ValueError("No FASTA records found.")

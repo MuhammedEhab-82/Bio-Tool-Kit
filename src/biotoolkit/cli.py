@@ -74,14 +74,13 @@ def _load_permutation(value: str) -> list[int]:
 def _cmd_fasta(args: argparse.Namespace) -> None:
     records = parse_fasta(read_text(args.fasta))
     print(f"Records: {len(records)}")
-    for name, seq in records:
+    for name, seq in records.items():
         print(
             f"{name}: length={len(seq)}, gc={gc_content(seq):.3f}, "
             f"storage_mb={storage_mb(seq):.6f}"
         )
         if args.window > 0 and args.window <= len(seq):
-            start, gc = most_gc_rich_window(seq, args.window)
-            window_seq = seq[start:start + args.window]
+            start, window_seq, gc = most_gc_rich_window(seq, args.window)
             print(
                 f"  most GC-rich window ({args.window}): "
                 f"start={start} (0-based), gc={gc:.3f}, sequence={window_seq}"
@@ -114,7 +113,7 @@ def _cmd_digest(args: argparse.Namespace) -> None:
     enzyme = args.enzyme.strip()
     if not sequence:
         raise ValueError("sequence must not be empty")
-    positions = [i + 1 for i in find_sites(sequence, enzyme)]
+    positions = find_sites(sequence, enzyme)
     pieces = digest(sequence, enzyme, args.cut_offset)
     print(f"Enzyme: {enzyme}")
     print(f"Sites (1-based): {_join(positions)}")

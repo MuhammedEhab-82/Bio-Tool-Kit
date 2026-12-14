@@ -92,7 +92,7 @@ def is_palindromic_site(seq: str) -> bool:
 
 
 def find_sites(seq: str, site: str) -> list[int]:
-    """Return 0-based start offsets of every occurrence of *site* in *seq*.
+    """Return 1-based biological positions of every occurrence of *site* in *seq*.
 
     Matching is case-insensitive and overlapping occurrences are reported.
     An empty *site* raises ``ValueError``.
@@ -110,13 +110,13 @@ def find_sites(seq: str, site: str) -> list[int]:
         while j < len(needle) and i + j < len(haystack) and needle[j] == haystack[i + j]:
             j += 1
         if j == len(needle):
-            positions.append(i)
+            positions.append(i + 1)
 
     return positions
 
 
-def most_gc_rich_window(seq: str, window: int) -> tuple[int, float]:
-    """Return ``(start, gc_fraction)`` for the most GC-rich window.
+def most_gc_rich_window(seq: str, window: int) -> tuple[int, str, float]:
+    """Return ``(start, window_sequence, gc_fraction)`` for the most GC-rich window.
 
     ``start`` is a 0-based offset.  Ties are resolved by choosing the earliest
     window.  ``window`` must be a positive integer no larger than ``len(seq)``.
@@ -141,19 +141,21 @@ def most_gc_rich_window(seq: str, window: int) -> tuple[int, float]:
             best_count = count
             best_start = start
 
-    return best_start, best_count / window
+    best_sequence = upper[best_start:best_start + window]
+    return best_start, best_sequence, best_count / window
 
 
-def parse_fasta(text: str) -> list[tuple[str, str]]:
-    """Parse FASTA *text* into ``(name, sequence)`` pairs.
+def parse_fasta(text: str) -> dict[str, str]:
+    """Parse FASTA *text* into a dictionary mapping record names to sequences.
 
     The record name is the first whitespace-delimited token of the header.
-    Sequence lines are concatenated and upper-cased.  Blank lines are ignored.
-    A missing header or sequence data before the first header raises
-    ``ValueError``.
+    Sequence lines are concatenated and upper-cased. Blank lines are ignored.
+    The returned dictionary preserves FASTA record order. Duplicate record
+    names follow dictionary semantics: the last occurrence replaces the earlier one.
+    A missing header or sequence data before the first header raises ``ValueError``.
     """
 
-    records: list[tuple[str, str]] = []
+    records: dict[str, str] = {}
     name: str | None = None
     chunks: list[str] = []
 
@@ -163,7 +165,7 @@ def parse_fasta(text: str) -> list[tuple[str, str]]:
             continue
         if line.startswith(">"):
             if name is not None:
-                records.append((name, "".join(chunks).upper()))
+                records[name] = "".join(chunks).upper()
             header = line[1:].strip()
             parts = header.split()
             name = parts[0] if parts else ""
@@ -176,7 +178,7 @@ def parse_fasta(text: str) -> list[tuple[str, str]]:
             chunks.append("".join(line.split()))
 
     if name is not None:
-        records.append((name, "".join(chunks).upper()))
+        records[name] = "".join(chunks).upper()
 
     if not records:
         raise ValueError("Invalid FASTA: no records found")

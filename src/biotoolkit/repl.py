@@ -109,6 +109,7 @@ def pipeline_command(
     return report
 
 
+
 def build_registry() -> dict:
     """Return the explicit allowlist of callable functions."""
 
@@ -119,7 +120,7 @@ def build_registry() -> dict:
         "gc_content": gc_content,
         "hydrogen_bonds": hydrogen_bonds,
         "is_palindromic_site": is_palindromic_site,
-        "find_sites": find_sites,
+"find_sites": find_sites,
         "most_gc_rich_window": most_gc_rich_window,
         "parse_fasta": parse_fasta,
         "storage_mb": storage_mb,
