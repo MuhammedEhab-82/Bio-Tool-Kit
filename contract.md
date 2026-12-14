@@ -1,407 +1,338 @@
 # BioKit Technical Contract
 
-This document is the public technical contract for **BioKit: Integrated
-Bioinformatics Toolkit**. It describes every exported module, public function,
-signature, return type, indexing convention, edge case, and ownership
-placeholder.
+This document explains the public functions of **BioKit: Integrated Bioinformatics Toolkit**. It records what each module does, the inputs and outputs of its functions, indexing rules, and important edge cases.
 
-The project preserves the algorithms and return structures of the supplied Lab
-1-7 implementations. Integration adaptations are limited to input validation,
-case-insensitive DNA handling, deterministic sorting, and the pipeline
-orchestration.
+The seven lab modules keep the behavior and return formats of the supplied lab implementations. The project adds input handling, consistent output ordering, the pipeline, user interfaces, and the parallel functions listed in the Bonus A section.
 
 ---
 
-## 1. Global conventions
+## 1. Project-wide rules
 
-### 1.1 Runtime
+### Python and dependencies
 
-- Python **3.10+**.
-- Standard library only at runtime.
-- No third-party runtime packages.
-- Hatchling is used only as the build backend.
+- Requires Python **3.10 or newer**.
+- Uses only the Python standard library at runtime.
+- Has no third-party runtime dependencies.
+- Uses Hatchling only to build the package.
+- The desktop GUI uses Tkinter, which is normally included with Python.
 
-### 1.2 DNA alphabet
+### DNA input
 
-- Valid DNA characters are `A`, `C`, `G`, `T`.
-- Functions that require valid DNA raise `ValueError` for other characters.
-- Functions documented as case-insensitive upper-case their input internally.
-- `gc_content` ignores non-C/G characters when counting.
+- The DNA alphabet used by functions that validate DNA is `A`, `C`, `G`, and `T`.
+- Those validation functions accept lowercase input by converting it to uppercase.
+- Invalid DNA characters raise `ValueError` in functions that validate the DNA alphabet.
+- `gc_content` is different: it counts `C` and `G`, then divides by the full sequence length. Other characters are not counted as `C` or `G`, but they remain part of the denominator.
 
-### 1.3 Indexing
+### Indexing rules
 
-| Function / stage                                            | Convention                                                 |
-| ----------------------------------------------------------- | ---------------------------------------------------------- |
-| `lab1_dna.find_sites`                                       | **1-based** biological start positions                                  |
-| `lab1_dna.most_gc_rich_window`                              | **0-based** window start                                   |
-| `lab2_ops.digest`                                           | 0-based cut positions (`site_start + cut_offset`)          |
-| Pipeline Stage 2 positions                                  | **1-based** biological coordinates                         |
-| Pipeline Stage 4 points                                     | coordinate values (integers), not an index into a sequence |
-| `lab5_motif_score.consensus_score`                          | **1-based** motif start positions                          |
-| `lab5_motif_score.brute_force_motif`                        | **1-based** motif start positions                          |
-| `lab6_motif_search.nearest_windows`                         | **1-based** motif start positions                          |
-| `lab7_rearrangements.reverse`                               | **1-based inclusive** endpoints                            |
-| `lab7_rearrangements.simple_reversal_sort` / `pancake_sort` | **1-based inclusive** reversal endpoints                   |
-| Permutations                                                | values `1..n`, each exactly once                           |
+| Function or operation | Indexing rule |
+|---|---|
+| `lab1_dna.find_sites` | Returns **1-based** start positions. |
+| `lab1_dna.most_gc_rich_window` | Returns a **0-based** start position. |
+| `lab2_ops.digest` | Uses **0-based** cut positions. The cut is `site_start + cut_offset`. |
+| Pipeline Stage 2 | Displays restriction-site positions as **1-based** biological positions. |
+| Pipeline Stage 4 | Uses point coordinates as values, not as sequence indexes. |
+| `lab5_motif_score.consensus_score` | Takes **1-based** motif start positions. |
+| `lab5_motif_score.brute_force_motif` | Returns **1-based** motif start positions. |
+| `lab6_motif_search.nearest_windows` | Returns **1-based** motif start positions. |
+| `lab7_rearrangements.reverse` | Uses **1-based, inclusive** endpoints. |
+| Reversal-sort functions | Return reversal endpoints using **1-based, inclusive** positions. |
+| Permutations | Contain each integer from `1` to `n` exactly once. |
 
-### 1.4 Determinism
+### Repeatable results
 
-- All multiset output is sorted with multiplicities preserved.
-- All solution lists are sorted canonically.
-- No timestamps, absolute paths, hostnames, or locale-dependent formatting are
-  written into pipeline reports.
-- The algorithms do not use randomness. If randomness were introduced, the
-  required seed is `42`.
-
----
-
-## 2. `biotoolkit.lab1_dna`
-
-**Responsibility:** DNA complements, GC content, hydrogen bonds, palindromic
-sites, site search, FASTA parsing, storage size.
-
-```python
-COMPLEMENT: dict[str, str]
-
-def complement(seq: str) -> str
-def reverse_complement(seq: str) -> str
-def gc_content(seq: str) -> float
-def hydrogen_bonds(seq: str) -> int
-def is_palindromic_site(seq: str) -> bool
-def find_sites(seq: str, site: str) -> list[int]
-def most_gc_rich_window(seq: str, window: int) -> tuple[int, str, float]
-def parse_fasta(text: str) -> dict[str, str]
-def storage_mb(seq: str) -> float
-```
-
-| Function              | Responsibility and edge cases                                                                                                                                                  |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `complement`          | Watson-Crick complement. Empty string maps to `""`. Invalid character raises `ValueError`.                                                                                     |
-| `reverse_complement`  | Reverse complement. Empty string maps to `""`.                                                                                                                                 |
-| `gc_content`          | Fraction of C/G. Empty sequence returns `0.0`. Non-ACGT characters are ignored for counting.                                                                                   |
-| `hydrogen_bonds`      | A-T = 2, C-G = 3. Empty sequence returns `0`. Invalid character raises `ValueError`.                                                                                           |
-| `is_palindromic_site` | `seq == reverse_complement(seq)`. Empty string returns `True`.                                                                                                                 |
-| `find_sites`          | All **1-based** biological start positions, including overlapping matches. Empty `site` raises `ValueError`.                                                                                |
-| `most_gc_rich_window` | Returns `(0-based start, window_sequence, gc_fraction)`. Ties choose the earliest window. Non-positive or oversized `window` raises `ValueError`.                                               |
-| `parse_fasta`         | Returns a dictionary mapping the first header token to each concatenated, upper-cased sequence. Missing header or leading sequence data raises `ValueError`. |
-| `storage_mb`          | `len(seq) / (1024 * 1024)` (1 byte per character). Empty sequence returns `0.0`.                                                                                               |
+- Multisets keep repeated values (their multiplicities).
+- Solution lists are sorted in a consistent order.
+- Pipeline reports do not include timestamps, absolute paths, hostnames, or locale-dependent formatting.
+- The algorithms do not use randomness. If randomness is added later, use seed `42`.
 
 ---
 
-## 3. `biotoolkit.lab2_ops`
+## 2. Package information
 
-**Responsibility:** transcription, translation, mutation classification, PCR
-arithmetic, restriction digestion, copying strategies.
-
-```python
-CODON_TABLE: dict[str, str]
-
-def transcribe(dna: str) -> str
-def translate(mrna: str) -> str
-def classify(orig: str, mut: str) -> str
-def pcr_copies(cycles: int, efficiency: float = 1.0) -> float
-def cycles_needed(target: float, efficiency: float = 1.0) -> int
-def digest(seq: str, site: str, cut_offset: int) -> list[str]
-def copy_sequential(s: str, n: int) -> tuple[list[str], int]
-def copy_doubling(s: str, n: int) -> tuple[list[str], int]
-```
-
-| Function                   | Responsibility and edge cases                                                                                                                                                                      |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `transcribe`               | Replaces `T` with `U`. Case-insensitive.                                                                                                                                                           |
-| `translate`                | Translates from the first `ATG` to the first stop codon. `U` is treated as `T`. No start codon returns `""`. A trailing incomplete codon is ignored. A complete invalid codon raises `ValueError`. |
-| `classify`                 | Returns `"Silent"`, `"Missense"`, `"Nonsense"`, or `"Frameshift"` using the supplied lab logic.                                                                                                    |
-| `pcr_copies`               | `(1 + efficiency) ** cycles`.                                                                                                                                                                      |
-| `cycles_needed`            | Smallest cycle count reaching `target`. Returns `0` when already reached. Non-positive efficiency with `target > 1` raises `ValueError` instead of looping forever.                                |
-| `digest`                   | Returns fragments in sequence order, preserving input case. No sites returns the whole sequence as one fragment. Empty `site` raises `ValueError`.                                                 |
-| `copy_sequential`          | Returns `(copies, 2**n)`.                                                                                                                                                                          |
-| `copy_doubling`            | Returns `(copies, n)`.                                                                                                                                                                             |
-| `brute_force_pdp_parallel` | Parallel version of `brute_force_pdp`. Uses multiple processes when configured; returns the same canonically sorted solutions.                                                                     |
+- `biotoolkit.__version__` contains the package version (`"0.1.0"`).
+- Running `python -m biotoolkit` starts the REPL through `__main__.py`.
 
 ---
 
-## 4. `biotoolkit.lab3_pdp_brute`
+## 3. Lab 1 — `lab1_dna.py`
 
-**Responsibility:** brute-force partial digest problem (PDP).
+**Purpose:** Basic DNA operations, GC content, hydrogen bonds, restriction-site search, FASTA parsing, and sequence storage size.
 
-```python
-def delta_multiset(X: list[int]) -> collections.Counter
-def n_from_len(m: int) -> int | None
-def brute_force_pdp(L: list[int]) -> list[list[int]]
-def brute_force_pdp_parallel(
-    L: list[int], max_workers: int | None = None
-) -> list[list[int]]
-def mirror(X: list[int]) -> list[int]
-```
+### Public API
 
-| Function          | Responsibility and edge cases                                                                                                                           |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `delta_multiset`  | Pairwise absolute differences as a `Counter`, preserving multiplicity.                                                                                  |
-| `n_from_len`      | Returns `n` when `n * (n - 1) // 2 == m`, otherwise `None`.                                                                                             |
-| `brute_force_pdp` | Returns all sorted point sets containing `0` and `max(L)`. Empty `L`, or a length that is not triangular, returns `[]`. Results are sorted canonically. |
-| `mirror`          | Returns `sorted(max(X) - x for x in X)`. Empty input returns `[]`.                                                                                      |
+| Name | Return value | Description and important cases |
+|---|---|---|
+| `COMPLEMENT` | `dict[str, str]` | Maps each DNA base to its complementary base. |
+| `complement(seq)` | `str` | Returns the DNA complement. Empty input returns `""`. Invalid DNA characters raise `ValueError`. |
+| `reverse_complement(seq)` | `str` | Returns the reverse complement. Empty input returns `""`. |
+| `gc_content(seq)` | `float` | Returns the fraction of the sequence made of `C` and `G`. Empty input returns `0.0`. |
+| `hydrogen_bonds(seq)` | `int` | Counts 2 bonds for each A-T pair and 3 for each C-G pair. Empty input returns `0`; invalid DNA characters raise `ValueError`. |
+| `is_palindromic_site(seq)` | `bool` | Returns whether the sequence equals its reverse complement. Empty input returns `True`. |
+| `find_sites(seq, site)` | `list[int]` | Finds every matching site, including overlapping matches. Positions are 1-based. An empty `site` raises `ValueError`. Matching is case-insensitive. |
+| `most_gc_rich_window(seq, window)` | `tuple[int, str, float]` | Returns `(0-based start, window sequence, GC fraction)`. If two windows tie, returns the earlier one. A non-positive window or a window longer than the sequence raises `ValueError`. |
+| `parse_fasta(text)` | `dict[str, str]` | Returns `{record_name: sequence}`. Uses the first word in each FASTA header as the name, joins sequence lines, and converts sequences to uppercase. Blank lines are ignored. Missing headers, sequence text before the first header, or text with no records raise `ValueError`. Duplicate names are replaced by the last record. |
+| `storage_mb(seq)` | `float` | Returns the sequence size in MiB, using 1 byte per character and `1024 * 1024` bytes per MiB. Empty input returns `0.0`. |
 
 ---
 
-## 5. `biotoolkit.lab4_pdp_bb`
+## 4. Lab 2 — `lab2_ops.py`
 
-**Responsibility:** branch-and-bound partial digest and simplified partial
-digest (SPDP).
+**Purpose:** Transcription, translation, mutation classification, PCR calculations, restriction digestion, and sequence-copying strategies.
 
-```python
-def distances(y: int, X: list[int]) -> collections.Counter
-def partial_digest(L: list[int]) -> tuple[list[list[int]], dict]
-def place(L: collections.Counter, X: list[int], w: int,
-          sols: list[list[int]], stats: dict) -> None
-def spdp(gamma: list[int], lam: list[int]) -> tuple
-def spdp(gamma: list[int], lam: list[int]) -> tuple
-```
+### Public API
 
-| Function         | Responsibility and edge cases                                                                                                                          |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `distances`      | Multiset of `abs(y - x)` for `x` in `X`.                                                                                                               |
-| `partial_digest` | Returns `(solutions, stats)` with `stats == {"calls": int, "tested": int}`. Empty `L` returns `([], {"calls": 0, "tested": 0})`. Solutions are sorted. |
-| `place`          | Exact recursive branch-and-bound helper from Lab 4. Mutates `sols` and `stats`.                                                                        |
-| `spdp`           | Returns `(w, pairs, solutions)`. Solutions are sorted. Fewer than two `gamma` values raises `ValueError`.                                              |
+| Name | Return value | Description and important cases |
+|---|---|---|
+| `CODON_TABLE` | `dict[str, str]` | Maps DNA codons to amino acids. Stop codons map to `"*"`. |
+| `transcribe(dna)` | `str` | Converts DNA to mRNA by replacing `T` with `U`. |
+| `translate(mrna)` | `str` | Starts translating at the first `ATG` and stops at the first stop codon. Treats `U` as `T`. Returns `""` if there is no start codon. Ignores an incomplete final codon. A complete invalid codon raises `ValueError`. |
+| `classify(orig, mut)` | `str` | Classifies the supplied original and mutated sequences as `"Silent"`, `"Missense"`, `"Nonsense"`, or `"Frameshift"`. It classifies the given change; it does not create a mutation. |
+| `pcr_copies(cycles, efficiency=1.0)` | `float` | Returns `(1 + efficiency) ** cycles`. |
+| `cycles_needed(target, efficiency=1.0)` | `int` | Returns the smallest cycle count that reaches the target. Returns `0` if the target is already reached. If `target > 1` and efficiency is not positive, raises `ValueError`. |
+| `digest(seq, site, cut_offset)` | `list[str]` | Splits the sequence at restriction sites and returns fragments in sequence order. Matching is case-insensitive; fragments keep the original sequence's letter case. No matching site returns the whole sequence as one fragment. An empty site or negative offset raises `ValueError`. |
+| `copy_sequential(s, n)` | `tuple[list[str], int]` | Returns `(copies, operation_count)`. The number of copies and operations is `2 ** n`. |
+| `copy_doubling(s, n)` | `tuple[list[str], int]` | Returns `(copies, operation_count)`. The number of copies is `2 ** n`; the operation count is `n`. |
 
 ---
 
-## 6. `biotoolkit.lab5_motif_score`
+## 5. Lab 3 — `lab3_pdp_brute.py`
 
-**Responsibility:** motif profiles, consensus, scores, information content,
-greedy motif search, brute-force motif search.
+**Purpose:** Solve the Partial Digest Problem (PDP) using brute force.
 
-```python
-def profile(sub: list[str]) -> dict
-def consensus(sub: list[str]) -> str
-def score(sub: list[str]) -> int
-def info_content(counts: list[int]) -> float
-def consensus_score(dna: list[str], s: list[int], l: int) -> int
-def windows(s: str, l: int) -> list[str]
-def greedy_motif_search(dna: list[str], l: int) -> list[str]
-def brute_force_motif(dna: list[str], l: int) -> tuple
-def brute_force_motif_parallel(
-    dna: list[str], l: int, max_workers: int | None = None
-) -> tuple
-```
+### Public API
 
-| Function              | Responsibility and edge cases                                                                                                     |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `profile`             | `{base: [counts...]}` for `A`, `C`, `G`, `T`. Empty input, empty strings, or unequal lengths raise `ValueError`.                  |
-| `consensus`           | Most common base per column. Ties use `Counter.most_common` insertion order. Empty or unequal input raises `ValueError`.          |
-| `score`               | Sum of maximum per-column counts.                                                                                                 |
-| `info_content`        | `2 + sum(p * log2(p))` over positive counts. All-zero counts return `0.0`. Negative counts raise `ValueError`.                    |
-| `consensus_score`     | Scores substrings at **1-based** start positions `s` for length `l`.                                                              |
-| `windows`             | Returns every length-`l` window of `s`. Non-positive `l` or `l > len(s)` raises `ValueError`.                                     |
-| `greedy_motif_search` | Returns one motif per sequence. Requires at least two sequences. Motif length must be positive and no longer than every sequence. |
-| `brute_force_motif`   | Returns `(1-based positions, score)`. Requires at least one sequence and a valid motif length.                                    |
+| Name | Return value | Description and important cases |
+|---|---|---|
+| `delta_multiset(X)` | `Counter` | Returns the multiset of all pairwise absolute differences between points in `X`. Repeated distances are kept. |
+| `n_from_len(m)` | `int` or `None` | Returns `n` when `n * (n - 1) // 2 == m`; otherwise returns `None`. |
+| `brute_force_pdp(L)` | `list[list[int]]` | Returns the valid point sets, each containing `0` and `max(L)`. Returns `[]` for empty `L` or when its length is not triangular. Solutions are sorted. |
+| `brute_force_pdp_parallel(L, max_workers=None)` | `list[list[int]]` | Parallel version of `brute_force_pdp`. It returns the same sorted solutions. `max_workers` optionally sets the number of worker processes. |
+| `mirror(X)` | `list[int]` | Returns the sorted mirrored points `max(X) - x`. Empty input returns `[]`. |
 
 ---
 
-## 7. `biotoolkit.lab6_motif_search`
+## 6. Lab 4 — `lab4_pdp_bb.py`
 
-**Responsibility:** Hamming distance, total distance, brute-force median,
-nearest windows, branch-and-bound median string.
+**Purpose:** Solve the Partial Digest Problem using branch and bound, and solve the simplified version (SPDP).
 
-```python
-ALPHABET: str  # "ACGT"
+### Public API
 
-def hamming(a: str, b: str) -> int
-def total_distance(w: str, dna: list[str]) -> int
-def brute_force_median(dna: list[str], l: int) -> tuple[str, int]
-def nearest_windows(v: str, dna: list[str]) -> list[int]
-def median_string_bb(dna: list[str], l: int) -> tuple
-```
-
-| Function                 | Responsibility and edge cases                                                                                                                            |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hamming`                | Counts mismatches over aligned characters only.                                                                                                          |
-| `total_distance`         | Sum of minimum Hamming distances from `w` to each sequence. Empty `dna`, non-positive length, or a motif longer than a sequence raises `ValueError`.     |
-| `brute_force_median`     | Returns `(median, distance)`. Uses lexicographic tie-breaking via `min`.                                                                                 |
-| `nearest_windows`        | Returns **1-based** nearest-window positions. Invalid lengths raise `ValueError`.                                                                        |
-| `median_string_bb`       | Returns `(median, distance, visited_nodes, leaves)`. Invalid lengths raise `ValueError`.                                                                 |
-| `bfs_distances_parallel` | Parallel level-synchronous BFS. Workers expand frontier partitions; local and global deduplication preserve the same distance mapping as sequential BFS. |
+| Name | Return value | Description and important cases |
+|---|---|---|
+| `distances(y, X)` | `Counter` | Returns the multiset of distances from `y` to every point in `X`. |
+| `partial_digest(L)` | `tuple[list[list[int]], dict]` | Returns `(solutions, stats)`. `stats` contains integer counters named `calls` and `tested`. Empty `L` returns `([], {"calls": 0, "tested": 0})`. Solutions are sorted. |
+| `place(L, X, w, sols, stats)` | `None` | Recursive helper used by `partial_digest`. It updates `sols` and `stats` in place. |
+| `spdp(gamma, lam)` | `tuple` | Returns `(w, pairs, solutions)`. Solutions are sorted. Fewer than two values in `gamma` raises `ValueError`. |
 
 ---
 
-## 8. `biotoolkit.lab7_rearrangements`
+## 7. Lab 5 — `lab5_motif_score.py`
 
-**Responsibility:** reversals, simple reversal sort, BFS reversal distance,
-pancake sort.
+**Purpose:** Build motif profiles, find consensus sequences, calculate scores and information content, and search for motifs.
 
-```python
-def reverse(p, i: int, j: int)
-def simple_reversal_sort(p) -> list
-def bfs_distances(n: int, prefix_only: bool = False) -> dict
-def pancake_sort(p) -> list
-def bfs_distances_parallel(
-    n: int, prefix_only: bool = False, max_workers: int | None = None
-) -> dict
-```
+### Public API
 
-| Function               | Responsibility and edge cases                                                                                                                           |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `reverse`              | Reverses the **1-based inclusive** segment `i..j` and returns a tuple.                                                                                  |
-| `simple_reversal_sort` | Returns `[((i, j), permutation), ...]`. Length-0 and length-1 permutations return `[]`. Invalid permutations raise `ValueError`.                        |
-| `bfs_distances`        | Returns a dictionary mapping every reachable permutation to its distance from the identity. `n=1` yields `{(1,): 0}`. Negative `n` raises `ValueError`. |
-| `pancake_sort`         | Returns the list of 1-based prefix-flip sizes. Length-0 and length-1 permutations return `[]`. Invalid permutations raise `ValueError`.                 |
+| Name | Return value | Description and important cases |
+|---|---|---|
+| `profile(sub)` | `dict[str, list[int]]` | Returns the counts for `A`, `C`, `G`, and `T` at each column. Requires at least one non-empty motif and equal motif lengths. |
+| `consensus(sub)` | `str` | Returns the most common base in each column. Ties follow `Counter.most_common` insertion order. Requires non-empty motifs of equal length. |
+| `score(sub)` | `int` | Returns the sum of the highest base count in each column. |
+| `info_content(counts)` | `float` | Returns the information content in bits for one column. Negative counts raise `ValueError`; all-zero counts return `0.0`. |
+| `consensus_score(dna, s, l)` | `int` | Scores motifs of length `l` at the supplied 1-based start positions `s`. |
+| `windows(s, l)` | `list[str]` | Returns every substring of length `l`. A non-positive `l` or `l > len(s)` raises `ValueError`. |
+| `greedy_motif_search(dna, l)` | `list[str]` | Returns one motif for each sequence. Requires at least two sequences and a positive motif length that fits every sequence. |
+| `brute_force_motif(dna, l)` | `tuple` | Returns `(1-based positions, score)`. Requires at least one sequence and a positive motif length that fits every sequence. |
+| `brute_force_motif_parallel(dna, l, max_workers=None)` | `tuple` | Parallel version of `brute_force_motif`. Keeps the same result and tie-breaking behavior. `max_workers` optionally sets the number of worker processes. |
 
 ---
 
-## 9. `biotoolkit.pipeline`
+## 8. Lab 6 — `lab6_motif_search.py`
 
-**Responsibility:** the single six-stage end-to-end pipeline used by both the
-REPL and the CLI.
+**Purpose:** Calculate Hamming distances and find median strings using brute force or branch and bound.
 
-```python
-SECTION_HEADERS: tuple[str, ...]
+### Public API
 
-def run_pipeline(
-    fasta_text,
-    enzyme,
-    cut_offset=1,
-    motif_len=4,
-    window=20,
-    permutation=None,
-    input_label="input.fasta",
-) -> str
-
-def run_pipeline_from_files(
-    fasta_path,
-    enzyme,
-    cut_offset=1,
-    motif_len=4,
-    window=20,
-    permutation_path=None,
-    input_label=None,
-) -> str
-
-def read_text(path: str | Path) -> str
-def read_sequences_file(path: str | Path) -> list[str]
-def parse_permutation_text(text: str) -> list[int]
-def write_report(report: str, path="report.txt") -> None
-```
-
-### 9.1 Six stages
-
-The report always contains these six sections in this order:
-
-1. `[Stage 1] FASTA Summary` - record names, lengths, GC content, storage.
-2. `[Stage 2] Restriction Sites` - **1-based** recognition-site positions.
-3. `[Stage 3] Digest Simulation` - fragment counts and lengths.
-4. `[Stage 4] Partial Digest Reconstruction` - point set `X` (0 plus 1-based
-   site positions), distance multiset `L`, brute-force solutions,
-   branch-and-bound solutions, work counters, mirror relationships, and
-   whether the original `X` was recovered.
-5. `[Stage 5] Motif Analysis` - greedy, brute-force, and median-string results.
-   Uses the FASTA records when there are at least two; otherwise uses
-   `data/motif_example.txt`.
-6. `[Stage 6] Rearrangement Analysis` - BFS exact reversal distance, simple
-   reversal sort, pancake sort, and approximation ratios. Uses the explicit
-   permutation when supplied; otherwise `data/permutation.txt`.
-
-### 9.2 Pipeline edge cases
-
-- Invalid FASTA text produces an error line inside Stage 1; the report is still
-  returned with all six sections.
-- An empty enzyme skips Stages 2-4.
-- A motif length longer than the shortest sequence skips Stage 5 with a clear
-  message.
-- An empty or invalid permutation is reported in Stage 6 without crashing.
-- `run_pipeline` never writes files. Callers use `write_report`.
-- `run_pipeline_from_files` uses the FASTA base name as the report label, so no
-  absolute path enters the report.
-- `write_report` writes UTF-8 with LF (`\n`) line endings.
-
-### 9.3 Complexity guards
-
-These are general safety limits, not input-specific shortcuts:
-
-- `BFS_LIMIT = 8` - Stage 6 skips BFS above this permutation length.
-- `PDP_BRUTE_LIMIT = 8` - Stage 4 skips brute-force PDP above this point count.
+| Name | Return value | Description and important cases |
+|---|---|---|
+| `ALPHABET` | `str` | The search alphabet: `"ACGT"`. |
+| `hamming(a, b)` | `int` | Counts mismatches at aligned positions. Any extra characters at the end of the longer string are ignored. |
+| `total_distance(w, dna)` | `int` | Adds the minimum Hamming distance from `w` to each sequence. Empty `dna`, an empty motif, or a motif longer than a sequence raises `ValueError`. |
+| `brute_force_median(dna, l)` | `tuple[str, int]` | Returns `(median_string, total_distance)`. Ties are resolved by choosing the alphabetically first string. |
+| `nearest_windows(v, dna)` | `list[int]` | Returns the 1-based position of the closest window to `v` in each sequence. Empty input, an empty motif, or a motif longer than a sequence raises `ValueError`. |
+| `median_string_bb(dna, l)` | `tuple` | Returns `(median, distance, visited_nodes, leaves)`. Requires at least one sequence and a positive motif length that fits every sequence. |
 
 ---
 
-## 10. `biotoolkit.repl`
+## 9. Lab 7 — `lab7_rearrangements.py`
 
-**Responsibility:** interactive environment with persistent variables and a
-safe, explicit function registry.
+**Purpose:** Sort permutations using reversals and calculate reversal distances.
 
-```python
-def build_registry() -> dict
-def pipeline_command(fasta, enzyme, cut_offset=1, motif_len=4, window=20,
-                     permutation=None, output="report.txt",
-                     input_label=None)
-def evaluate_expression(source: str, env: dict, registry: dict)
-def execute_line(line: str, env: dict, registry: dict) -> tuple[str, bool]
-def run_repl() -> None
-def main() -> int
-```
+### Public API
 
-- Built-ins: `help`, `help <name>`, `ls`, `set <name> = <expr>`, `quit`
-  (`exit` is an alias).
-- Bare assignment `name = <expr>` is also accepted.
-- Expressions support literals, variables, list/tuple displays, unary `+`/`-`
-  on numbers, and direct calls to registered functions. Arbitrary Python
-  `eval`, attribute access, imports, comprehensions, and operators are
-  rejected.
-- `pipeline(...)` calls `run_pipeline_from_files`, writes `report.txt`, and
-  returns the report string.
+| Name | Return value | Description and important cases |
+|---|---|---|
+| `reverse(p, i, j)` | `tuple` | Reverses the segment from `i` to `j`, including both endpoints. The endpoints are 1-based. |
+| `simple_reversal_sort(p)` | `list` | Returns each step as `((i, j), permutation_after_step)`. Endpoints are 1-based and inclusive. Empty or one-item permutations return `[]`. Invalid permutations raise `ValueError`. |
+| `bfs_distances(n, prefix_only=False)` | `dict` | Returns each reachable permutation and its distance from the identity permutation. With `prefix_only=True`, only reversals starting at position 1 are used. Negative `n` raises `ValueError`; `n=1` returns `{(1,): 0}`. |
+| `bfs_distances_parallel(n, prefix_only=False, max_workers=None)` | `dict` | Parallel version of `bfs_distances`. It returns the same distance mapping. Negative `n` raises `ValueError`. `max_workers` optionally sets the number of worker processes. |
+| `pancake_sort(p)` | `list[int]` | Returns the sizes of the prefix reversals used to sort the permutation. The sizes are 1-based. Empty or one-item permutations return `[]`. Invalid permutations raise `ValueError`. |
 
 ---
 
-## 11. `biotoolkit.cli`
+## 10. The six-stage pipeline — `pipeline.py`
 
-**Responsibility:** `argparse` subcommand interface.
+**Purpose:** Run the project's six analysis stages in one place. The CLI and REPL use this same pipeline.
 
-Subcommands: `fasta`, `translate`, `mutate`, `digest`, `pdp-brute`, `pdp-bb`,
-`motif-score`, `motif-search`, `reversals`, `pancake`, `pipeline`.
+### Public API
 
-- `mutate` classifies the **supplied** original/mutated pair; it does not
-  generate a mutation.
-- `pipeline` writes the report to `report.txt` by default and prints it.
-- Handled errors print `Error: ...` to stderr and return exit code `1`.
+| Name | Return value | Description |
+|---|---|---|
+| `SECTION_HEADERS` | `tuple[str, ...]` | The six report section headers, in order. |
+| `run_pipeline(fasta_text, enzyme, cut_offset=1, motif_len=4, window=20, permutation=None, input_label="input.fasta")` | `str` | Runs the pipeline on FASTA text and returns the complete report. It does not write a file. `window` is currently written to the report header; it does not affect the analysis. |
+| `run_pipeline_from_files(fasta_path, enzyme, cut_offset=1, motif_len=4, window=20, permutation_path=None, input_label=None)` | `str` | Reads the input files, runs the pipeline, and returns the report. |
+| `read_text(path)` | `str` | Reads a text file. |
+| `read_sequences_file(path)` | `list[str]` | Reads sequences from a file and returns them as a list. |
+| `parse_permutation_text(text)` | `list[int]` | Parses integer values from permutation text. |
+| `write_report(report, path="report.txt")` | `None` | Writes the report as UTF-8 text using `\n` line endings. |
+
+### Pipeline stages
+
+The report always includes these six sections in this order:
+
+1. **FASTA Summary:** record names, sequence lengths, GC content, and storage size.
+2. **Restriction Sites:** recognition-site positions, shown as 1-based positions.
+3. **Digest Simulation:** number of fragments and their lengths.
+4. **Partial Digest Reconstruction:** point set `X`, distance multiset `L`, solutions from both PDP algorithms, work counters, mirror relationships, and whether the original point set was recovered. `X` contains `0` and the 1-based site positions.
+5. **Motif Analysis:** greedy, brute-force, and median-string results. Uses the FASTA sequences when at least two records are available; otherwise it uses `data/motif_example.txt`.
+6. **Rearrangement Analysis:** BFS reversal distance, simple reversal sort, pancake sort, and approximation ratios. Uses the supplied permutation; if none is supplied, it uses `data/permutation.txt`.
+
+### Pipeline special cases
+
+- Invalid FASTA input is reported in Stage 1. The pipeline still returns a report with all six sections.
+- An empty enzyme causes Stages 2–4 to be skipped.
+- If the motif length is longer than the shortest sequence, Stage 5 is skipped with a message.
+- An empty or invalid permutation is reported in Stage 6 without crashing the pipeline.
+- `run_pipeline` does not write files. Use `write_report` when a file is needed.
+- `run_pipeline_from_files` uses the FASTA file's base name as the report label, not its full path.
+
+### Runtime limits for expensive steps
+
+- `BFS_LIMIT = 8`: Stage 6 skips BFS when the permutation length is greater than 8.
+- `PDP_BRUTE_LIMIT = 8`: Stage 4 skips brute-force PDP when the point count is greater than 8.
+
+These limits prevent expensive searches from taking too long on large inputs.
+
+---
+
+## 11. Interactive interface — `repl.py`
+
+**Purpose:** Provide an interactive session where users can call registered BioKit functions and keep variables between commands.
+
+### Public API
+
+| Name | Return value | Description |
+|---|---|---|
+| `build_registry()` | `dict` | Builds the list of functions available in the REPL. |
+| `evaluate_expression(source, env, registry)` | `object` | Evaluates one supported expression using stored variables and registered functions. |
+| `execute_line(line, env, registry)` | `tuple[str, bool]` | Executes one command and returns its output and whether the REPL should continue. |
+| `run_repl()` | `None` | Starts the interactive session. |
+| `main()` | `int` | REPL command-line entry point. |
+
+The REPL supports these built-in commands:
+
+- `help` and `help <name>`: show general help or help for one function.
+- `ls`: list variables stored in the current session.
+- `set <name> = <expression>`: evaluate an expression and save its result.
+- `quit` or `exit`: leave the REPL.
+- `name = <expression>`: direct variable assignment is also supported.
+
+Expressions can contain basic values, variables, lists, tuples, unary `+` or `-` on numbers, and direct calls to registered functions. The REPL does not use Python `eval`. It rejects imports, attribute access, comprehensions, arbitrary operators, and other unsupported Python expressions.
+
+The registered `pipeline(...)` command calls `run_pipeline_from_files`, writes `report.txt` by default, and returns the report text.
+
+---
+
+## 12. Command-line interface — `cli.py`
+
+**Purpose:** Provide BioKit commands through `argparse`.
+
+### Public API
+
+| Name | Return value | Description |
+|---|---|---|
+| `build_parser()` | `argparse.ArgumentParser` | Creates the command-line parser and its subcommands. |
+| `main(argv=None)` | `int` | Runs the selected command and returns an exit code. |
+
+Available subcommands:
+
+`fasta`, `translate`, `mutate`, `digest`, `pdp-brute`, `pdp-bb`, `motif-score`, `motif-search`, `reversals`, `pancake`, and `pipeline`.
+
+Important behavior:
+
+- `mutate` compares and classifies the original and mutated sequences supplied by the user. It does not generate a mutation.
+- `pipeline` writes `report.txt` by default and prints the report.
+- Handled command errors are printed to standard error and return exit code `1`.
 - `argparse` usage errors return exit code `2`.
 
 ---
 
+## 13. Graphical interface — `gui.py`
+
+**Purpose:** Provide a desktop interface using Tkinter. The GUI calls existing BioKit functions instead of implementing the core algorithms again.
+
+Main items:
+
+- `BioKitGUI`: builds the window, pages, controls, and visualizations.
+- `main()`: creates the Tkinter window and starts the GUI event loop.
+
+The GUI supports:
+
+1. **FASTA import:** loads `.fasta`, `.fa`, and `.fna` files and shows sequence summaries.
+2. **Restriction map:** finds restriction sites, simulates digestion, and draws the restriction map.
+3. **GC analysis:** calculates GC content across windows and draws a chart.
+4. **Motif logo:** runs greedy motif search and displays the motif profile, consensus, score, and information content.
+5. **Permutation visualization:** shows the steps produced by `simple_reversal_sort` and lets the user move between steps.
+
+Run the GUI from the project root with:
+
+```powershell
+python -m biotoolkit.gui
+```
+
 ---
 
-## 12. Parallel Processing (Bonus A)
+## 14. Parallel processing — Bonus A
 
-Bonus A introduces parallel alternatives to three existing algorithms using
-Python's `concurrent.futures.ProcessPoolExecutor`.
+Bonus A adds parallel versions of three existing algorithms. They use `ProcessPoolExecutor` from Python's standard library.
 
-| Parallel API                 | Sequential counterpart | Parallelization strategy                                                             |
-| ---------------------------- | ---------------------- | ------------------------------------------------------------------------------------ |
-| `brute_force_pdp_parallel`   | `brute_force_pdp`      | Partitions the search by candidate points.                                           |
-| `brute_force_motif_parallel` | `brute_force_motif`    | Partitions candidate motif start positions.                                          |
-| `bfs_distances_parallel`     | `bfs_distances`        | Expands BFS frontier partitions level by level, with local and global deduplication. |
+| Parallel function | Module | Sequential function | How the work is divided |
+|---|---|---|---|
+| `brute_force_pdp_parallel` | `lab3_pdp_brute.py` | `brute_force_pdp` | Divides the candidate point combinations among worker processes. |
+| `brute_force_motif_parallel` | `lab5_motif_score.py` | `brute_force_motif` | Divides the candidate start positions in the first DNA sequence. |
+| `bfs_distances_parallel` | `lab7_rearrangements.py` | `bfs_distances` | Divides each BFS frontier into smaller groups and processes them level by level. |
 
-All parallel functions accept an optional `max_workers` argument. When omitted,
-the executor chooses its default worker count.
+All three parallel functions accept `max_workers=None`. This allows the caller to set the worker count; when omitted, Python chooses the default.
 
-The original sequential functions remain available and unchanged. Parallel
-functions preserve their corresponding sequential results. Parallel execution
-may be slower for small workloads because of process startup and communication
-overhead.
+The original sequential functions are still available and unchanged. The parallel functions are designed to return the same results as their sequential versions. They may be slower for small inputs because starting processes and sharing results adds overhead.
 
-Benchmark results and methodology are documented in `BONUS_A_REPORT.md`.
+Benchmark methods and results are documented in `BONUS_A_REPORT.md`. The benchmark scripts are `benchmark_parallel.py` and `benchmark_bfs_stress.py`.
 
-## 13. Ownership and review
+---
 
-Team member names are not available in the supplied workspace. Replace the
-placeholders below before submission.
+## 15. Module ownership and review
 
-| Module                   | Primary owner                | Secondary reviewer                |
-| ------------------------ | ---------------------------- | --------------------------------- |
-| `lab1_dna.py`            | `[PRIMARY_OWNER_LAB1]`       | `[SECONDARY_REVIEWER_LAB1]`       |
-| `lab2_ops.py`            | `[PRIMARY_OWNER_LAB2]`       | `[SECONDARY_REVIEWER_LAB2]`       |
-| `lab3_pdp_brute.py`      | `[PRIMARY_OWNER_LAB3]`       | `[SECONDARY_REVIEWER_LAB3]`       |
-| `lab4_pdp_bb.py`         | `[PRIMARY_OWNER_LAB4]`       | `[SECONDARY_REVIEWER_LAB4]`       |
-| `lab5_motif_score.py`    | `[PRIMARY_OWNER_LAB5]`       | `[SECONDARY_REVIEWER_LAB5]`       |
-| `lab6_motif_search.py`   | `[PRIMARY_OWNER_LAB6]`       | `[SECONDARY_REVIEWER_LAB6]`       |
-| `lab7_rearrangements.py` | `[PRIMARY_OWNER_LAB7]`       | `[SECONDARY_REVIEWER_LAB7]`       |
-| `pipeline.py`            | `[PRIMARY_OWNER_PIPELINE]`   | `[SECONDARY_REVIEWER_PIPELINE]`   |
-| `repl.py` / `cli.py`     | `[PRIMARY_OWNER_INTERFACES]` | `[SECONDARY_REVIEWER_INTERFACES]` |
-| `tests/`                 | `[PRIMARY_OWNER_TESTS]`      | `[SECONDARY_REVIEWER_TESTS]`      |
+Before submission, enter one team member as the **Primary Owner** and another as the **Secondary Reviewer** for every listed module or interface component. The owner is mainly responsible for the item; the reviewer checks it.
+
+Replace each `[Name]` placeholder with an actual team member's name. These placeholders are temporary and must not remain in the submitted version.
+
+| Module or component | Primary owner      | Secondary reviewer |
+|---|--------------------|--------------------|
+| `pipeline.py` | `[Ehab]`           | `[Ahmed]`          |
+| `repl.py` — REPL | `[Mariam]`         | `[Nour]`     |
+| `cli.py` — CLI | `[Mohamed Yasser]` | `[Abdelrahman]`           |
+| `gui.py` — GUI | `[Mariam]`         | `[Nour]`            |
+| `benchmark_parallel.py` — Bonus A | `[Mohamed Yasser]` | `[Abdelrahman]`           |
+| `benchmark_bfs_stress.py` — Bonus A | `[Mohamed Yasser]` | `[Abdelrahman]`           |
+| `tests/test_labs.py` | `[Ehab]`           | `[Ahmed]`             |
+| `tests/test_pipeline.py` | `[Ehab]`           | `[Ahmed]`             |
