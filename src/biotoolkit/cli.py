@@ -1,10 +1,3 @@
-"""Command-line interface for BioKit.
-
-Every subcommand validates its inputs, calls the corresponding core module, and
-prints readable results.  The ``pipeline`` subcommand writes the same report
-that the REPL writes for identical inputs.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -250,7 +243,6 @@ def _cmd_pipeline(args: argparse.Namespace) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the ``toolkit`` argument parser."""
 
     parser = argparse.ArgumentParser(
         prog="toolkit",
@@ -370,8 +362,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None) -> int:
-    """CLI entry point.  Returns 0 on success and 1 on handled errors."""
-
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
