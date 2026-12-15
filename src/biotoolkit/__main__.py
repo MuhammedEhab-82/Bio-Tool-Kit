@@ -1,8 +1,15 @@
-"""Allow ``python -m biotoolkit`` to start the interactive REPL."""
+"""Allow python -m biotoolkit to start the REPL or CLI."""
 
 from __future__ import annotations
 
-from .repl import main
+import sys
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    if len(sys.argv) > 1:
+        from .cli import main
+
+        raise SystemExit(main())
+    else:
+        from .repl import main
+
+        raise SystemExit(main())
