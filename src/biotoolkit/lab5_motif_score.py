@@ -1,10 +1,3 @@
-"""Lab 5: motif profiles, consensus, scoring and greedy/brute-force search.
-
-Adapted from the supplied Lab 5 implementation.  Motif positions used by
-``brute_force_motif`` and ``consensus_score`` are 1-based, matching the
-original lab.  Sequences are treated case-insensitively.
-"""
-
 from __future__ import annotations
 
 from collections import Counter
@@ -53,12 +46,6 @@ def _validate_search_input(dna: list[str], l: int) -> list[str]:
 
 
 def profile(sub: list[str]) -> dict:
-    """Return per-base counts for each column of aligned *sub* sequences.
-
-    The result maps each base in ``ACGT`` to a list of counts whose length is
-    the motif length.
-    """
-
     normalised = _normalise_motifs(sub)
     l = len(normalised[0])
     return {
@@ -67,12 +54,6 @@ def profile(sub: list[str]) -> dict:
 
 
 def consensus(sub: list[str]) -> str:
-    """Return the consensus string of aligned *sub* sequences.
-
-    Ties are broken by ``Counter.most_common`` insertion order, which is
-    deterministic for a given input.
-    """
-
     normalised = _normalise_motifs(sub)
     l = len(normalised[0])
     return "".join(
@@ -81,7 +62,6 @@ def consensus(sub: list[str]) -> str:
 
 
 def score(sub: list[str]) -> int:
-    """Return the sum of the maximum per-column base counts."""
 
     normalised = _normalise_motifs(sub)
     p = profile(normalised)
@@ -89,11 +69,6 @@ def score(sub: list[str]) -> int:
 
 
 def info_content(counts: list[int]) -> float:
-    """Return the information content in bits for one profile column.
-
-    ``counts`` must contain non-negative integers.  An all-zero column returns
-    ``0.0``.
-    """
 
     if any(c < 0 for c in counts):
         raise ValueError("counts must be non-negative")
@@ -104,7 +79,6 @@ def info_content(counts: list[int]) -> float:
 
 
 def consensus_score(dna: list[str], s: list[int], l: int) -> int:
-    """Score the 1-based starting positions *s* in *dna* for motif length *l*."""
 
     if l <= 0:
         raise ValueError("motif length must be a positive integer")
@@ -113,10 +87,6 @@ def consensus_score(dna: list[str], s: list[int], l: int) -> int:
 
 
 def windows(s: str, l: int) -> list[str]:
-    """Return all length-*l* windows of *s*.
-
-    ``l`` must be positive and no larger than ``len(s)``.
-    """
 
     if l <= 0:
         raise ValueError("motif length must be a positive integer")
@@ -126,11 +96,6 @@ def windows(s: str, l: int) -> list[str]:
 
 
 def greedy_motif_search(dna: list[str], l: int) -> list[str]:
-    """Return one greedy motif per sequence, starting from the best pair.
-
-    The algorithm is unchanged from Lab 5.  At least two sequences are
-    required.
-    """
 
     normalised = _validate_search_input(dna, l)
     if len(normalised) < 2:
@@ -147,10 +112,6 @@ def greedy_motif_search(dna: list[str], l: int) -> list[str]:
 
 
 def brute_force_motif(dna: list[str], l: int) -> tuple:
-    """Exhaustively find the best 1-based motif positions and their score.
-
-    Returns ``(positions, score)`` exactly like the supplied implementation.
-    """
 
     normalised = _validate_search_input(dna, l)
     best = None
@@ -163,7 +124,6 @@ def brute_force_motif(dna: list[str], l: int) -> tuple:
 
 
 def _motif_worker(args):
-    """Search motif combinations assigned to one first-sequence position."""
 
     normalised, l, first_position = args
 
@@ -188,7 +148,6 @@ def brute_force_motif_parallel(
     l: int,
     max_workers: int | None = None,
 ) -> tuple:
-    """Parallel exhaustive motif search with original tie-breaking."""
 
     normalised = _validate_search_input(dna, l)
 
@@ -202,8 +161,6 @@ def brute_force_motif_parallel(
     best = None
     best_score = -1
 
-    # executor.map preserves input order, so strict comparison
-    # preserves the original itertools.product tie-breaking.
     for starts, current_score in results:
         if current_score > best_score:
             best = starts
